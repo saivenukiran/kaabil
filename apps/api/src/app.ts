@@ -70,7 +70,16 @@ export function createApp(d: Deps) {
   // Says "up" only when the database answers too: an API that cannot reach its database is not up. The container health check uses this.
   app.get('/api/health', async (c) => ((await databaseAnswers(d)) ? c.json({ ok: true as const, version: VERSION }) : c.json(body('db_unavailable', 'The database is not answering'), 503)));
   // Better Auth owns everything under /api/auth.
-  app.on(['GET', 'POST'], '/api/auth/*', (c) => d.auth.handler(c.req.raw));
+  // Its rate limit ignores an X-Forwarded-For with more than one address (the edge Worker's plus the host's proxy), and
+  // then every visitor shares one bucket. Hand it the first address, the same one the pairing limit uses.
+  // ponytail: the first hop is trusted as the device limit already trusts it; set trustedProxies if the API is ever reachable directly.
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => {
+    const xff = c.req.header('x-forwarded-for');
+    if (!xff?.includes(',')) return d.auth.handler(c.req.raw);
+    const headers = new Headers(c.req.raw.headers);
+    headers.set('x-forwarded-for', xff.split(',')[0]!.trim());
+    return d.auth.handler(new Request(c.req.raw, { headers }));
+  });
   app.route('/api/care', careRoutes(d));
   app.route('/api/device', deviceRoutes(d));
   app.route('/api/voice', voiceRoutes());
