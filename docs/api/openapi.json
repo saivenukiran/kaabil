@@ -333,6 +333,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "This person already looks after 10 care groups (code `too_many_groups`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -905,6 +915,16 @@
           },
           "404": {
             "description": "The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The group already has 60 medicines and this one is new (code `too_many_medicines`). Updating an existing medicine is always allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1644,6 +1664,16 @@
           },
           "400": {
             "description": "The code is wrong, used or expired (code `invalid_code`), or the body is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The group already has 10 paired phones (code `too_many_phones`). The code is not used up: remove a phone and it works",
             "content": {
               "application/json": {
                 "schema": {

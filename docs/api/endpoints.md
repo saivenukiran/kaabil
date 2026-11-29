@@ -182,6 +182,7 @@ Errors
 |---|---|
 | 401 | There is no signed-in session |
 | 400 | The body is not valid JSON or does not match the schema (unknown fields are refused) |
+| 409 | This person already looks after 10 care groups (code `too_many_groups`) |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
 
 With curl
@@ -379,6 +380,7 @@ Errors
 | 401 | There is no signed-in session |
 | 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
 | 400 | The line cannot be read (code `invalid_medicine`, with the reason in `message`), or the body is invalid |
+| 409 | The group already has 60 medicines and this one is new (code `too_many_medicines`). Updating an existing medicine is always allowed |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
 
 With curl
@@ -697,6 +699,7 @@ Errors
 | Status | When |
 |---|---|
 | 400 | The code is wrong, used or expired (code `invalid_code`), or the body is invalid |
+| 409 | The group already has 10 paired phones (code `too_many_phones`). The code is not used up: remove a phone and it works |
 | 429 | More than 10 tries a minute from this address |
 
 With curl
