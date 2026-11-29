@@ -53,7 +53,7 @@ db (Postgres 16, not published)
 | `sweep.ts` | The server's own missed-dose check. Each group is checked on its own (a group with bad data is logged and skipped, the others still get their alerts), and a round never starts while the last one is still running |
 | `voiceClips.ts` | Custom voice: which sentences can be recorded, validation, storage, retirement |
 | `bus.ts` | In-memory publish and subscribe, with the last 100 events of each group for polling, and the count of open live streams |
-| `limits.ts` | How much one family can store: 10 care groups per person, 60 medicines per group, 10 paired phones per group (each answered with a 409 that names the limit), and 20 live streams open at once per group and side (a 429 `too_many_streams`; the client retries by itself, and polling is not counted) |
+| `limits.ts` | How much one family can store: 10 care groups per person, 60 medicines per group, 10 paired phones per group (each answered with a 409 that names the limit), 20 live streams open at once per group and side (a 429 `too_many_streams`; the client retries by itself, and polling is not counted); and how far ahead of the server clock a dose or alert time may be (24 hours, else 400 `invalid_time`) |
 | `security.ts` | Hashing, pairing codes, device tokens, a rate limiter, the origin check |
 | `http.ts` | Error classes and the single error shape |
 

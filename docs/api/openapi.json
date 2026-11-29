@@ -1911,7 +1911,7 @@
             }
           },
           "400": {
-            "description": "The medicine is not on this phone's plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), or the body is invalid",
+            "description": "The medicine is not on this phone's plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), the time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid",
             "content": {
               "application/json": {
                 "schema": {
@@ -2171,7 +2171,7 @@
             }
           },
           "400": {
-            "description": "The body is not valid JSON or does not match the schema (unknown fields are refused)",
+            "description": "The time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid",
             "content": {
               "application/json": {
                 "schema": {

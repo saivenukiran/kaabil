@@ -12,7 +12,7 @@ import { createAlert } from '../alertsService';
 import { HttpError, parseBody, unauthorized } from '../http';
 import { deviceDto, doseDto, listMedicines, planFor } from '../repo';
 import { getIceServers } from '../iceServers';
-import { MAX_PHONES_PER_GROUP, MAX_STREAMS_PER_GROUP } from '../limits';
+import { MAX_CLOCK_AHEAD_MS, MAX_PHONES_PER_GROUP, MAX_STREAMS_PER_GROUP } from '../limits';
 import { pollAnswer } from './poll';
 import { relaySignal } from './calls';
 import { bearer, newDeviceToken, newId, RateLimiter, sha256 } from '../security';
@@ -24,6 +24,10 @@ const { devices, pairingCodes, doseEvents } = schema;
 type Vars = { device: { id: string; groupId: string } };
 const PING_EVERY_MS = 15_000;
 const SEEN_EVERY_MS = 60_000;
+
+function notFarAhead(d: Deps, atMs: number): void {
+  if (atMs > d.now() + MAX_CLOCK_AHEAD_MS) throw new HttpError(400, 'invalid_time', 'That time is in the future. Check the date and time on the phone.');
+}
 
 export function deviceRoutes(d: Deps) {
   const app = new Hono<{ Variables: Vars }>();
@@ -77,6 +81,7 @@ export function deviceRoutes(d: Deps) {
   app.post('/doses', async (c) => {
     const dev = c.get('device');
     const v = await parseBody(c, DoseInputSchema);
+    notFarAhead(d, v.atMs);
     const meds = await listMedicines(d.db, dev.groupId);
     if (!meds.some((m) => m.id === v.medicineId)) throw new HttpError(400, 'unknown_medicine', 'That medicine is not on this phone\'s plan');
     if (!v.slotId.startsWith(`${v.medicineId}|`)) throw new HttpError(400, 'invalid_slot', 'The slot does not belong to that medicine');
@@ -100,6 +105,7 @@ export function deviceRoutes(d: Deps) {
   app.post('/alerts', async (c) => {
     const dev = c.get('device');
     const v = await parseBody(c, AlertInputSchema);
+    notFarAhead(d, v.atMs);
     const r = await createAlert(d, dev.groupId, v, dev.id);
     return c.json(r, r.created ? 201 : 200);
   });
