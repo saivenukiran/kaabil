@@ -23,7 +23,10 @@ async function liteDb(dir: string) {
   const { PGlite } = await import('@electric-sql/pglite');
   const { drizzle: drizzleLite } = await import('drizzle-orm/pglite');
   const { migrate: migrateLite } = await import('drizzle-orm/pglite/migrator');
-  const lit = drizzleLite(new PGlite(dir || undefined), { schema });
+  const pg = new PGlite(dir || undefined);
+  // Close the files on Ctrl+C: a PGlite folder left open by a hard stop may not start again.
+  for (const sig of ['SIGINT', 'SIGTERM'] as const) process.once(sig, () => void pg.close().finally(() => process.exit(0)));
+  const lit = drizzleLite(pg, { schema });
   await migrateLite(lit, { migrationsFolder });
   return lit;
 }

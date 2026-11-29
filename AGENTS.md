@@ -29,7 +29,7 @@ If the canvas and the code disagree, the code is the truth: fix the frame or ope
 ```bash
 pnpm install          # also installs the pre-push guard (core.hooksPath)
 pnpm dev              # web app on Vite; /api is proxied to localhost:8080
-pnpm --filter @kaabil/api dev:lite   # the API on :8080 without Docker (in-process Postgres, dev only)
+pnpm --filter @kaabil/api dev:lite   # the API on :8080 without Docker (in-process Postgres, dev only; if it will not start after a hard stop, delete apps/api/.pglite)
 pnpm typecheck        # all packages
 pnpm test             # Vitest in core, contract, voice, edge, api
 pnpm build            # production builds
