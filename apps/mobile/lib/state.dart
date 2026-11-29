@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'languages.g.dart';
 import 'ui.dart';
 
 /// "Metformin 500, 1-0-1" -> name and the times it is taken.
@@ -51,6 +52,12 @@ String hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toSt
 
 /// The whole prototype's state, in memory. Delete all data resets it.
 class AppState extends ChangeNotifier {
+  AppState() {
+    // Her name and how Kaabil addresses her appear on many screens: redraw them as the family types.
+    name.addListener(notifyListeners);
+    address.addListener(notifyListeners);
+  }
+
   // Onboarding
   bool onboarded = false;
   bool helping = true;
@@ -69,12 +76,26 @@ class AppState extends ChangeNotifier {
   final blood = TextEditingController();
   final conditions = TextEditingController(text: 'Type 2 diabetes');
   final allergies = TextEditingController();
-  final contacts = <Contact>[Contact('Ravi', 'son', '+91 98480 12345')];
+  late final contacts = <Contact>[_watched(Contact('Ravi', 'son', '+91 98480 12345'))];
+
+  /// The SOS and Call family screens show a contact; redraw them as the family types.
+  Contact _watched(Contact c) {
+    for (final t in [c.name, c.relation, c.phone]) {
+      t.addListener(notifyListeners);
+    }
+    return c;
+  }
+
+  void addContact() => set(() => contacts.add(_watched(Contact('', '', ''))));
 
   // Day
   List<Dose> doses = [];
   final alerts = <Alert>[];
   final events = <Event>[];
+
+  /// The person's language. Every word she hears or reads comes from it (languages.g.dart,
+  /// generated from packages/core); only the English notes for the family are typed here.
+  Lang lang = languages.first;
 
   // Person screen
   Phase phase = Phase.start;
@@ -83,6 +104,12 @@ class AppState extends ChangeNotifier {
   String heard = '';
 
   String get medName => parseMedicine(medicine.text)?.name ?? medicine.text;
+
+  /// "Metformin 500" -> ("Metformin", "500"): the sentences place the strength themselves.
+  (String, String) get _nameAndStrength {
+    final m = RegExp(r'^(.*?)\s+(\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml)?)$', caseSensitive: false).firstMatch(medName);
+    return m == null ? (medName, '') : (m.group(1)!, m.group(2)!);
+  }
   Dose? get due => doses.where((d) => d.state == DoseState.pending).firstOrNull;
   bool get alwaysButtons => hard.contains('speaking');
 
@@ -118,9 +145,10 @@ class AppState extends ChangeNotifier {
   void remind() {
     final d = due;
     if (d == null) {
-      speak('$addr, ఈ రోజు మాత్రలు అన్నీ అయిపోయాయి.', 'All doses for today are logged');
+      speak(lang.done, 'All doses for today are logged');
     } else {
-      speak('$addr, $medName, ఒక మాత్ర వేసుకునే సమయం.', '${d.time} reminder');
+      final (n, strength) = _nameAndStrength;
+      speak(lang.say('remind', address: addr, name: n, strength: strength).replaceAll(' ,', ','), '${d.time} reminder');
     }
   }
 
@@ -128,22 +156,21 @@ class AppState extends ChangeNotifier {
   void hear(String words) {
     heard = words;
     events.add(Event(name.text, words));
-    switch (words) {
-      case 'వేసుకున్నాను':
+    if (words == lang.claim) {
         if (due == null) {
           alerts.insert(0, Alert(
             'DOUBLE DOSE FLAGGED · ${hhmm(DateTime.now())}',
             'Claimed again, not logged',
             '${name.text} said she took $medName again. Kaabil refused and told her it was already logged.',
           ));
-          speak('ఇప్పటికే నమోదు అయింది. మళ్ళీ వేసుకోవద్దు.', 'Already logged. Do not take it again.');
+          speak(lang.say('already_logged'), 'Already logged. Do not take it again.');
         } else {
           set(() => phase = Phase.confirm);
         }
-      case 'ఇంకా లేదు':
-        speak('సరే, 10 నిమిషాల్లో మళ్ళీ గుర్తు చేస్తాను.', 'OK, I will remind you again in 10 minutes');
-      default:
-        remind();
+    } else if (words == lang.later) {
+      speak(lang.say('snooze'), 'OK, I will remind you again in 10 minutes');
+    } else {
+      remind(); // "say it again", or anything else
     }
   }
 
@@ -153,9 +180,9 @@ class AppState extends ChangeNotifier {
       d.state = DoseState.taken;
       d.loggedAt = hhmm(DateTime.now());
       events.add(Event(name.text, 'Confirmed with Yes · dose saved'));
-      speak('నమోదు చేశాను. ధన్యవాదాలు, $addr.', 'Saved. Thank you.');
+      speak(lang.say('logged'), 'Saved');
     } else {
-      speak('సరే, నమోదు చేయలేదు.', 'OK, nothing saved');
+      speak(lang.say('not_logged'), 'OK, nothing saved');
     }
   }
 
@@ -174,6 +201,7 @@ class AppState extends ChangeNotifier {
   void deleteAll() => set(() {
         onboarded = false;
         helping = true;
+        lang = languages.first;
         name.text = 'Amma';
         address.text = 'అమ్మ';
         photoFace = false;
@@ -195,3 +223,12 @@ class AppState extends ChangeNotifier {
 }
 
 final app = AppState();
+
+/// Puts [app] above the whole UI. Screens call [watch] so they redraw on every change,
+/// even when they were built as `const` (Flutter skips rebuilding an unchanged const widget).
+class AppScope extends InheritedNotifier<AppState> {
+  AppScope({super.key, required super.child}) : super(notifier: app);
+}
+
+/// Call at the top of a build that reads [app]: that widget then redraws whenever [app] changes.
+AppState watch(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier ?? app;

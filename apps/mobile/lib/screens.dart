@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'languages.g.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -149,6 +150,7 @@ class _OnboardingState extends State<Onboarding> {
 
   @override
   Widget build(BuildContext context) {
+    watch(context);
     void go(int s) => setState(() => step = s);
     return PopScope(
       canPop: step == 1,
@@ -170,7 +172,9 @@ class O01 extends StatelessWidget {
   final VoidCallback next;
 
   @override
-  Widget build(BuildContext context) => Screen(
+  Widget build(BuildContext context) {
+    watch(context);
+    return Screen(
         content: [
           const StepBar(1, 'STEP 1 OF 4 · WHO IS SETTING UP'),
           gap(18),
@@ -213,6 +217,7 @@ class O01 extends StatelessWidget {
         ],
         bottom: [Btn('Next: about ${app.name.text}', tone: Tone.ink, onTap: next)],
       );
+  }
 }
 
 class O02 extends StatelessWidget {
@@ -260,7 +265,9 @@ class O02 extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Screen(
+  Widget build(BuildContext context) {
+    watch(context);
+    return Screen(
         content: [
           const StepBar(2, 'STEP 2 OF 4 · ABOUT AMMA'),
           gap(16),
@@ -270,7 +277,7 @@ class O02 extends StatelessWidget {
           gap(10),
           Field(name: 'HOW KAABIL ADDRESSES HER', hint: 'Used in every spoken sentence', controller: app.address),
           gap(10),
-          const Field(name: 'LANGUAGE', hint: 'Telugu and English work today', value: 'Telugu · తెలుగు'),
+          const LanguagePicker(),
           gap(16),
           Text('WHO SPEAKS TO ${app.name.text.toUpperCase()}?', style: label()),
           gap(8),
@@ -282,6 +289,7 @@ class O02 extends StatelessWidget {
         ],
         bottom: [backNext(back, 'Next', 'What is hard for ${app.name.text}', next)],
       );
+  }
 }
 
 class O03 extends StatelessWidget {
@@ -298,7 +306,9 @@ class O03 extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Screen(
+  Widget build(BuildContext context) {
+    watch(context);
+    return Screen(
         content: [
           const StepBar(3, 'STEP 3 OF 4 · WHAT IS HARD'),
           gap(14),
@@ -319,6 +329,7 @@ class O03 extends StatelessWidget {
         ],
         bottom: [backNext(back, 'Next', "${app.name.text}'s medicines", next)],
       );
+  }
 }
 
 class M01 extends StatelessWidget {
@@ -327,6 +338,7 @@ class M01 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    watch(context);
     final p = parseMedicine(app.medicine.text);
     final understood = p == null
         ? const KCard(eyebrow: 'KAABIL DID NOT UNDERSTAND', title: 'Try: Metformin 500, 1-0-1', tone: CardTone.danger)
@@ -448,8 +460,13 @@ double get _btnSize => app.need('touch') || _contrast ? 28 : 24;
 double _t(double size) => _contrast ? size + 6 : size;
 
 Widget brandRow() => Row(children: [
-      Text('kaabil', style: display(30, color: K.accent)),
-      const Spacer(),
+      // Shrinks before it overflows on narrow phones or large system font sizes.
+      Expanded(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text('kaabil', style: display(30, color: K.accent))),
+        ),
+      ),
       Semantics(
         button: true,
         label: 'Call family',
@@ -468,7 +485,11 @@ Widget brandRow() => Row(children: [
         ),
       ),
       const SizedBox(width: 8),
-      const KChip('తెలుగు'),
+      Builder(
+        builder: (context) => KChip(app.lang.nativeName,
+            onTap: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text('Kaabil speaks ${app.lang.name}. The family changes it in Settings.')))),
+      ),
     ]);
 
 Widget sosButton() => Btn('SOS', sub: 'Say help, or tap', tone: Tone.danger, onTap: app.sos, height: _btnH, size: _btnSize);
@@ -520,20 +541,25 @@ class PersonTab extends StatelessWidget {
   const PersonTab({super.key});
 
   @override
-  Widget build(BuildContext context) => switch (app.phase) {
+  Widget build(BuildContext context) {
+    watch(context);
+    return switch (app.phase) {
         Phase.start => const M06(),
         Phase.speaking || Phase.listening => const M02(),
         Phase.confirm => const M03(),
         Phase.emergency => const M05(),
         Phase.call => const E02(),
       };
+  }
 }
 
 class M06 extends StatelessWidget {
   const M06({super.key});
 
   @override
-  Widget build(BuildContext context) => Screen(
+  Widget build(BuildContext context) {
+    watch(context);
+    return Screen(
         dark: true,
         bg: _personBg,
         content: [
@@ -561,11 +587,12 @@ class M06 extends StatelessWidget {
             ),
           ),
           gap(16),
-          Btn('ప్రారంభించు', sub: 'Tap once so the phone can speak and listen', onTap: app.remind, height: _btnH, size: _btnSize),
+          Btn(app.lang.start, sub: 'Tap once so the phone can speak and listen', onTap: app.remind, height: _btnH, size: _btnSize),
           if (app.need('remembering') && app.doses.isNotEmpty) ...[gap(16), todaySlots()],
         ],
         bottom: [sosButton(), footnote('Not a medical device')],
       );
+  }
 }
 
 class M02 extends StatelessWidget {
@@ -573,6 +600,7 @@ class M02 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    watch(context);
     final speaking = app.phase == Phase.speaking;
     final reminder = app.due != null && app.said.contains(app.medName);
     return Screen(
@@ -595,7 +623,7 @@ class M02 extends StatelessWidget {
         Center(
           child: Semantics(
             liveRegion: true,
-            child: Text(speaking ? 'చెబుతున్నాను' : 'వింటున్నాను', style: display(_t(40), color: _fg, height: 1.3)),
+            child: Text(speaking ? app.lang.thinking : app.lang.listening, style: display(_t(40), color: _fg, height: 1.3)),
           ),
         ),
         Center(child: Text(speaking ? 'Speaking' : 'Listening', style: body(16, color: K.mutedDark))),
@@ -607,7 +635,7 @@ class M02 extends StatelessWidget {
           Text('YOU CAN SAY', style: label(color: K.mutedDark).copyWith(fontSize: 13)),
           gap(8),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final w in ['వేసుకున్నాను', 'ఇంకా లేదు', 'మళ్ళీ చెప్పు']) KChip(w, onTap: () => app.hear(w)),
+            for (final w in [app.lang.claim, app.lang.later, app.lang.repeat]) KChip(w, onTap: () => app.hear(w)),
           ]),
           gap(6),
           Text('Speech is not connected yet: tap what you would say.', style: body(13, color: K.mutedDark)),
@@ -617,14 +645,14 @@ class M02 extends StatelessWidget {
         // "Speaking clearly": the answers are always buttons.
         if (app.need('speaking') && reminder) ...[
           Row(children: [
-            Expanded(child: Btn('అవును', sub: 'I took it', tone: Tone.ok, onTap: () => app.hear('వేసుకున్నాను'), height: _btnH, size: _btnSize)),
+            Expanded(child: Btn(app.lang.yes, sub: 'I took it', tone: Tone.ok, onTap: () => app.hear(app.lang.claim), height: _btnH, size: _btnSize)),
             const SizedBox(width: K.gap),
-            Expanded(child: Btn('ఇంకా లేదు', sub: 'Not yet', tone: Tone.outlineDark, onTap: () => app.hear('ఇంకా లేదు'), height: _btnH, size: _btnSize)),
+            Expanded(child: Btn(app.lang.later, sub: 'Not yet', tone: Tone.outlineDark, onTap: () => app.hear(app.lang.later), height: _btnH, size: _btnSize)),
           ]),
           gap(12),
         ],
         Row(children: [
-          Expanded(child: Btn('ఆపు', sub: 'Stop', tone: Tone.outlineDark, onTap: app.stop, height: _btnH, size: _btnSize)),
+          Expanded(child: Btn(app.lang.stop, sub: 'Stop', tone: Tone.outlineDark, onTap: app.stop, height: _btnH, size: _btnSize)),
           const SizedBox(width: K.gap),
           Expanded(child: sosButton()),
         ]),
@@ -639,6 +667,7 @@ class M03 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    watch(context);
     final d = app.due!;
     final ink = _contrast ? K.white : K.ink;
     final muted = _contrast ? K.mutedDark : K.muted;
@@ -665,22 +694,22 @@ class M03 extends StatelessWidget {
           ]),
         gap(8),
         Text('KAABIL ASKS', style: label(color: muted).copyWith(fontSize: 13)),
-        FittedBox(fit: BoxFit.scaleDown, child: Text('నమోదు చేయనా?', style: display(_t(40), color: ink))),
+        FittedBox(fit: BoxFit.scaleDown, child: Text(app.lang.say('confirm_log'), style: display(_t(40), color: ink))),
         Text('Save this dose as taken?', style: body(17, color: muted)),
         gap(14),
         if (app.need('remembering')) ...[todaySlots(), gap(12)],
         KCard(eyebrow: 'YOU SAID', title: app.heard, text: '1 tablet · ${d.time}', tone: _contrast ? CardTone.dark : CardTone.accent),
         gap(16),
-        Text('Nothing is saved until you say అవును. A Yes on its own, or a Yes and a No together, does not count.',
+        Text('Nothing is saved until you say ${app.lang.yes}. A Yes on its own, or a Yes and a No together, does not count.',
             style: body(15, color: muted)),
       ],
       bottom: [
-        Btn('అవును', sub: 'Yes, save it', tone: Tone.ok, onTap: () => app.confirm(true), height: _btnH, size: _btnSize),
+        Btn(app.lang.yes, sub: 'Yes, save it', tone: Tone.ok, onTap: () => app.confirm(true), height: _btnH, size: _btnSize),
         gap(14),
         app.need('remembering')
-            ? Btn('ఇంకా లేదు', sub: 'Not yet · reminds again in 10 minutes', tone: Tone.outline,
-                onTap: () => app.hear('ఇంకా లేదు'), height: _btnH, size: _btnSize)
-            : Btn('వద్దు', sub: 'No, I have not taken it yet', tone: Tone.outlineDanger,
+            ? Btn(app.lang.later, sub: 'Not yet · reminds again in 10 minutes', tone: Tone.outline,
+                onTap: () => app.hear(app.lang.later), height: _btnH, size: _btnSize)
+            : Btn(app.lang.no, sub: 'No, I have not taken it yet', tone: Tone.outlineDanger,
                 onTap: () => app.confirm(false), height: _btnH, size: _btnSize),
         gap(14),
         sosButton(),
@@ -733,14 +762,15 @@ class M05 extends StatelessWidget {
       );
 
   @override
-  Widget build(BuildContext context) => Screen(
+  Widget build(BuildContext context) {
+    watch(context);
+    return Screen(
         dark: true,
         bg: _personBg,
         content: [
           const Tag('SOS PRESSED', accent: true),
           gap(14),
-          Text('అత్యవసరం కావచ్చు.', style: display(_t(36), color: K.white)),
-          Text('112కి కాల్ చేయండి', style: display(_t(28), weight: FontWeight.w700, color: K.accent)),
+          Text(app.lang.say('emergency'), style: display(_t(34), color: K.white)),
           gap(14),
           Semantics(
             button: true,
@@ -782,7 +812,7 @@ class M05 extends StatelessWidget {
                 row('Medicines', app.medName),
                 row('Allergies', app.allergies.text.isEmpty ? 'None recorded' : app.allergies.text),
                 row('Blood group', app.blood.text.isEmpty ? 'Not recorded' : app.blood.text),
-                for (final c in app.contacts) contactTile(c),
+                for (final c in app.contacts.where((c) => c.phone.text.trim().isNotEmpty)) contactTile(c),
               ]),
             ),
           ),
@@ -795,10 +825,11 @@ class M05 extends StatelessWidget {
           ),
         ],
         bottom: [
-          Btn('మూసివేయండి', sub: 'I am OK · close', tone: Tone.outlineDark, onTap: app.stop),
+          Btn(app.lang.close, sub: 'I am OK · close', tone: Tone.outlineDark, onTap: app.stop),
           footnote('Kaabil does not diagnose or give medical advice. It never says a call was made.'),
         ],
       );
+  }
 }
 
 /// E02: large photo-free tiles for the family on the card; the dialler opens, she presses call.
@@ -806,26 +837,30 @@ class E02 extends StatelessWidget {
   const E02({super.key});
 
   @override
-  Widget build(BuildContext context) => Screen(
+  Widget build(BuildContext context) {
+    watch(context);
+    return Screen(
         content: [
           const Tag('CALL FAMILY', accent: true),
           gap(12),
           title('Who do you want to call?'),
           Text('Tap a name.', style: body(16, color: K.muted)),
           gap(8),
-          if (app.contacts.isEmpty) Text('No family numbers yet. The family adds them in Settings.', style: body(16, color: K.muted)),
-          for (final c in app.contacts) contactTile(c, big: true),
+          if (app.contacts.every((c) => c.phone.text.trim().isEmpty))
+            Text('No family numbers yet. The family adds them in Settings.', style: body(16, color: K.muted)),
+          for (final c in app.contacts.where((c) => c.phone.text.trim().isNotEmpty)) contactTile(c, big: true),
           gap(12),
           Text("The phone's dialler opens with the number. Kaabil never says a call was made.", style: body(14, color: K.muted)),
         ],
         bottom: [
           Row(children: [
-            Expanded(child: Btn('ఆపు', sub: 'Back', tone: Tone.outline, onTap: app.stop)),
+            Expanded(child: Btn(app.lang.stop, sub: 'Back', tone: Tone.outline, onTap: app.stop)),
             const SizedBox(width: K.gap),
             Expanded(child: Btn('112', sub: 'Emergency', tone: Tone.danger, onTap: () => launchUrl(Uri.parse('tel:112')))),
           ]),
         ],
       );
+  }
 }
 
 // ---------- Family ----------
@@ -866,6 +901,7 @@ class M04 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    watch(context);
     final taken = app.doses.where((d) => d.state == DoseState.taken).length;
     final next = app.due;
     return Screen(
@@ -965,7 +1001,9 @@ class M07 extends StatelessWidget {
   const M07({super.key});
 
   @override
-  Widget build(BuildContext context) => Screen(
+  Widget build(BuildContext context) {
+    watch(context);
+    return Screen(
         content: [
           const Tag('SETTINGS'),
           gap(10),
@@ -986,6 +1024,10 @@ class M07 extends StatelessWidget {
             gap(8),
           ],
           gap(8),
+          Text('LANGUAGE', style: label()),
+          gap(8),
+          const LanguagePicker(),
+          gap(16),
           Text('ALERTS', style: label()),
           gap(10),
           ToggleRow(
@@ -1015,7 +1057,9 @@ class M07 extends StatelessWidget {
           Text('CALL FAMILY · UP TO 2, PLUS 112', style: label()),
           gap(8),
           for (final (i, c) in app.contacts.indexed) ...[
-            Field(name: 'CONTACT ${i + 1} · NAME', hint: c.relation.text, controller: c.name),
+            Field(name: 'CONTACT ${i + 1} · NAME', hint: '', controller: c.name),
+            gap(6),
+            Field(name: 'RELATION', hint: 'son, daughter, neighbour…', controller: c.relation),
             gap(6),
             Field(name: 'PHONE NUMBER', hint: 'Written out on the card', controller: c.phone),
             Align(
@@ -1028,7 +1072,7 @@ class M07 extends StatelessWidget {
           ],
           if (app.contacts.length < 2)
             Btn('+ Add a contact', tone: Tone.outline, height: 56, size: 20,
-                onTap: () => app.set(() => app.contacts.add(Contact('', '', '')))),
+                onTap: app.addContact),
           gap(16),
           Text('WHAT KAABIL KEEPS', style: label()),
           gap(6),
@@ -1039,13 +1083,16 @@ class M07 extends StatelessWidget {
           Btn('Delete all data', sub: 'Cannot be undone', tone: Tone.outlineDanger, onTap: () => confirmDelete(context)),
         ],
       );
+  }
 }
 
 class M08 extends StatelessWidget {
   const M08({super.key});
 
   @override
-  Widget build(BuildContext context) => Screen(content: [
+  Widget build(BuildContext context) {
+    watch(context);
+    return Screen(content: [
         const Tag('ROADMAP'),
         gap(8),
         title('What works', size: 32),
@@ -1063,4 +1110,74 @@ class M08 extends StatelessWidget {
         const StatusRow('Cloud speech, vision', status: 'Key not set', state: RowState.key),
         const StatusRow('9 more languages', status: 'Data only', state: RowState.data),
       ]);
+  }
+}
+
+// ---------- Language picker ----------
+
+/// The family picks the person's language (setup step 2 and Settings). Every word on her
+/// screens and every sentence Kaabil says comes from it. She is never asked to choose.
+class LanguagePicker extends StatelessWidget {
+  const LanguagePicker({super.key});
+
+  Future<void> _open(BuildContext context) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: K.ground,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        builder: (c) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(K.screen, 16, K.screen, 16),
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                title('Choose a language', size: 26),
+                Text('For reminders, answers and every word on her screen.', style: body(15, color: K.muted)),
+                gap(12),
+                for (final l in languages) ...[
+                  ChoiceCard(
+                    icon: Icons.translate,
+                    title: l.code == 'en' ? l.name : '${l.nativeName} · ${l.name}',
+                    hint: l.draft ? 'Draft: needs native-speaker review' : 'Reviewed',
+                    on: app.lang.code == l.code,
+                    onTap: () {
+                      app.set(() => app.lang = l);
+                      Navigator.pop(c);
+                    },
+                  ),
+                  gap(8),
+                ],
+                Text('Voice availability and accuracy vary by device.', style: body(13, color: K.muted)),
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final l = watch(context).lang;
+    return Semantics(
+      button: true,
+      label: 'Language: ${l.name}. Tap to change',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: () => _open(context),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
+          decoration: box(),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('LANGUAGE', style: label()),
+                Text(l.code == 'en' ? l.name : '${l.name} · ${l.nativeName}', style: display(24, weight: FontWeight.w700, height: 1.4)),
+                Text(l.draft ? 'Draft translation · tap to change' : 'Tap to change', style: body(14, color: K.muted)),
+              ]),
+            ),
+            const Icon(Icons.expand_more, size: 32, color: K.ink),
+          ]),
+        ),
+      ),
+    );
+  }
 }

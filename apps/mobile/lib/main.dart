@@ -10,7 +10,8 @@ class KaabilApp extends StatelessWidget {
   const KaabilApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => AppScope(
+        child: MaterialApp(
         title: 'Kaabil Hain Hum',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
@@ -19,6 +20,7 @@ class KaabilApp extends StatelessWidget {
           scaffoldBackgroundColor: K.ground,
         ),
         home: const Root(),
+        ),
       );
 }
 
