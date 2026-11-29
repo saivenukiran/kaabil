@@ -53,6 +53,7 @@ db (Postgres 16, not published)
 | `sweep.ts` | The server's own missed-dose check. Each group is checked on its own (a group with bad data is logged and skipped, the others still get their alerts), and a round never starts while the last one is still running |
 | `voiceClips.ts` | Custom voice: which sentences can be recorded, validation, storage, retirement |
 | `bus.ts` | In-memory publish and subscribe, with the last 100 events of each group for polling |
+| `limits.ts` | How much one family can store: 10 care groups per person, 60 medicines per group, 10 paired phones per group (each answered with a 409 that names the limit) |
 | `security.ts` | Hashing, pairing codes, device tokens, a rate limiter, the origin check |
 | `http.ts` | Error classes and the single error shape |
 

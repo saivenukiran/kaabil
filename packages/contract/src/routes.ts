@@ -83,7 +83,8 @@ export const ROUTES: RouteDoc[] = [
     method: 'POST', path: '/api/care/groups', area: 'family', auth: 'session', summary: 'Create a care group for one person',
     description: 'The caller becomes its owner. A care group is one person and their family; every record belongs to exactly one. It is created through Better Auth\'s organization plugin, so roles and membership are the library\'s.',
     request: { schema: CreateGroupSchema, example: { personName: 'Amma', address: 'అమ్మ', lang: 'te', consent: { missedDose: true, emergency: true } } },
-    response: { schema: GroupSchema }, status: 201, errors: [E.noSession, E.badBody, E.badOrigin],
+    response: { schema: GroupSchema }, status: 201,
+    errors: [E.noSession, E.badBody, { status: 409, when: 'This person already looks after 10 care groups (code `too_many_groups`)' }, E.badOrigin],
   },
   {
     method: 'GET', path: '/api/care/groups/:id', area: 'family', auth: 'session', summary: 'One care group: person, language, consent, medicines, paired phones',
@@ -100,7 +101,7 @@ export const ROUTES: RouteDoc[] = [
     description: 'Send the typed line the family writes (`Metformin 500, 1-0-1`: morning, noon, night; or `OD`, `BD`, `TDS`) or the fields. A line is read by the same parser the app uses and is refused with a plain message if it cannot be read. A medicine with the same name (ignoring case) is updated, and answers 200 instead of 201. Phones get a `plan` event.',
     params: GROUP, request: { schema: MedicineInputSchema, example: { line: 'Metformin 500, 1-0-1' } },
     response: { schema: MedicineSchema }, status: 201,
-    errors: [E.noSession, E.notYours, { status: 400, when: 'The line cannot be read (code `invalid_medicine`, with the reason in `message`), or the body is invalid' }, E.badOrigin],
+    errors: [E.noSession, E.notYours, { status: 400, when: 'The line cannot be read (code `invalid_medicine`, with the reason in `message`), or the body is invalid' }, { status: 409, when: 'The group already has 60 medicines and this one is new (code `too_many_medicines`). Updating an existing medicine is always allowed' }, E.badOrigin],
   },
   {
     method: 'DELETE', path: '/api/care/groups/:id/medicines/:mid', area: 'family', auth: 'session', summary: 'Remove a medicine',
@@ -139,7 +140,7 @@ export const ROUTES: RouteDoc[] = [
     description: 'No other credential is needed: the code is the proof. The answer carries a long random device token, shown once; keep it on the phone and send it as `Authorization: Bearer <token>`. Only its hash is stored. A wrong, used or expired code all give the same 400, so a guess learns nothing. Limited to 10 tries a minute per address.',
     request: { schema: PairRequestSchema, example: { code: '12345678', deviceName: 'Amma phone' } },
     response: { schema: PairResponseSchema }, status: 201,
-    errors: [{ status: 400, when: 'The code is wrong, used or expired (code `invalid_code`), or the body is invalid' }, { status: 429, when: 'More than 10 tries a minute from this address' }],
+    errors: [{ status: 400, when: 'The code is wrong, used or expired (code `invalid_code`), or the body is invalid' }, { status: 409, when: 'The group already has 10 paired phones (code `too_many_phones`). The code is not used up: remove a phone and it works' }, { status: 429, when: 'More than 10 tries a minute from this address' }],
   },
   {
     method: 'GET', path: '/api/device/plan', area: 'phone', auth: 'device', summary: 'What the phone needs to run the dose dialogue: person, language, consent, medicines',

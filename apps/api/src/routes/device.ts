@@ -3,7 +3,7 @@
  * member types; after that the phone sends its device token. A device can only act for its own
  * group, and a revoked device is refused at once.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { AlertInputSchema, CallSignalSchema, DoseInputSchema, PairRequestSchema } from '@kaabil/contract';
@@ -12,6 +12,7 @@ import { createAlert } from '../alertsService';
 import { HttpError, parseBody, unauthorized } from '../http';
 import { deviceDto, doseDto, listMedicines, planFor } from '../repo';
 import { getIceServers } from '../iceServers';
+import { MAX_PHONES_PER_GROUP } from '../limits';
 import { pollAnswer } from './poll';
 import { relaySignal } from './calls';
 import { bearer, newDeviceToken, newId, RateLimiter, sha256 } from '../security';
@@ -43,6 +44,9 @@ export function deviceRoutes(d: Deps) {
         .where(and(eq(pairingCodes.codeHash, sha256(v.code)), isNull(pairingCodes.usedAt)))
         .returning();
       if (!code || code.expiresAt.getTime() < now.getTime()) return undefined;
+      // Throwing here undoes the update above, so a full group does not use up the code: it works again once a phone is removed.
+      const [phones] = await tx.select({ n: count() }).from(devices).where(and(eq(devices.groupId, code.groupId), isNull(devices.revokedAt)));
+      if ((phones?.n ?? 0) >= MAX_PHONES_PER_GROUP) throw new HttpError(409, 'too_many_phones', `Up to ${MAX_PHONES_PER_GROUP} phones can be paired. Remove one in the family app first.`);
       const id = newId();
       await tx.insert(devices).values({ id, groupId: code.groupId, name: v.deviceName, tokenHash: sha256(token) });
       return { id, groupId: code.groupId };
