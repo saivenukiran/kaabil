@@ -73,7 +73,8 @@ export class WebSpeechPort implements SpeechPort {
         clearTimeout(guard);
         resolve();
       };
-      const guard = setTimeout(finish, 8000); // a speech with no end event is cancelled
+      // A speech with no end event is given up on, after time enough for a long sentence at this rate.
+      const guard = setTimeout(finish, Math.max(8000, text.length * 150));
       u.onend = finish;
       u.onerror = finish;
       synth.cancel();
@@ -112,7 +113,8 @@ export class WebSpeechPort implements SpeechPort {
       };
       rec.onerror = (e) => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') finish({ ok: false, reason: 'denied' });
-        else if (e.error === 'no-speech') finish({ ok: false, reason: 'timeout' });
+        // A network hiccup is not "this browser cannot listen": count it as silence, so Kaabil asks again.
+        else if (e.error === 'no-speech' || e.error === 'network') finish({ ok: false, reason: 'timeout' });
         else if (e.error === 'aborted') finish({ ok: false, reason: 'cancelled' });
         else finish({ ok: false, reason: 'error' });
       };
