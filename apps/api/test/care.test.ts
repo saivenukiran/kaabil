@@ -51,7 +51,7 @@ describe('signing in and the care group', () => {
   it('rejects a body with an unknown field or an unregistered language', async () => {
     const f = await new Family(t).signUp('two@example.test');
     expect((await f.call('POST', '/api/care/groups', { ...GROUP, admin: true })).status).toBe(400);
-    expect((await f.call('POST', '/api/care/groups', { ...GROUP, lang: 'hi' })).status).toBe(400);
+    expect((await f.call('POST', '/api/care/groups', { ...GROUP, lang: 'xx' })).status).toBe(400);
   });
 
   it('answers 404, not 403, when another family asks for the group', async () => {

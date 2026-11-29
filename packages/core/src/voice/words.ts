@@ -32,7 +32,7 @@ export function normalize(text: string): string {
     .trim();
 }
 
-const nfc = (xs: string[]) => xs.map((x) => x.normalize('NFC').toLowerCase());
+const nfc = (xs: string[]) => xs.map(normalize);
 
 /** The word lists of all languages merged, built once per language list. */
 const compiled = new WeakMap<readonly LanguageDef[], WordLists>();

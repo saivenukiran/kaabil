@@ -13,7 +13,7 @@ The prototype has no backend, so most of this chapter is release **F**. What the
 | Container: non-root, all Linux capabilities dropped, `no-new-privileges` | Built in `docker-compose.yml` |
 | Secret scanning and push protection on the repository | On |
 | HTTPS | **Not in the Docker image**: it serves HTTP on port 8080 for local use. A public copy must sit behind HTTPS (FR-SEC-01) |
-| Dependency checks | Lockfile and `npm ci`; no automated vulnerability audit yet (FR-SEC-12) |
+| Dependency checks | Lockfile and `pnpm install --frozen-lockfile`; no automated vulnerability audit yet (FR-SEC-12) |
 
 ## Threats we design against
 
@@ -139,9 +139,9 @@ The prototype has no backend, so most of this chapter is release **F**. What the
 
 | AC | Given | When | Then |
 |---|---|---|---|
-| AC-SEC-12-1 | Installs | in CI-less workflow | `npm ci` from the lockfile; Docker builds use `--ignore-scripts` |
+| AC-SEC-12-1 | Installs | in CI-less workflow | `pnpm install --frozen-lockfile` from the lockfile; Docker builds use `--ignore-scripts` |
 | AC-SEC-12-2 | A new dependency | proposed | the PR states why an SDK is needed, its maintenance state and licence |
-| AC-SEC-12-3 | Vulnerability audit | before every release | `npm audit` (or equivalent) runs; no known high or critical issue in production dependencies without a written reason |
+| AC-SEC-12-3 | Vulnerability audit | before every release | `pnpm audit` (or equivalent) runs; no known high or critical issue in production dependencies without a written reason |
 | AC-SEC-12-4 | GitHub dependency alerts | enabled | they reach both founders |
 
 ### FR-SEC-13 Untrusted text and prompt injection — F

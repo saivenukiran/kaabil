@@ -179,6 +179,6 @@ Out of scope: medical advice, dose calculation, drug interaction, identifying a 
 
 | Kind | Where |
 |---|---|
-| Automated, P | 12 scenarios and unit tests in `packages/core` (`npm test`), also shown in the app's Test panel |
+| Automated, P | 12 scenarios and unit tests in `packages/core` (`pnpm test`), also shown in the app's Test panel |
 | Manual, P | README step list on a phone with Chrome: microphone, a Telugu voice, large buttons |
 | F | API tests for idempotency and the server timer; a closed-phone test |

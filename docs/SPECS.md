@@ -4,7 +4,7 @@ What the prototype does and why is in [PRD.md](PRD.md). This document says how i
 
 ## 1. Repository layout
 
-An npm-workspaces monorepo, run with [Turborepo](https://turborepo.dev).
+A pnpm-workspaces monorepo, run with [Turborepo](https://turborepo.dev).
 
 | Path | What it is |
 |---|---|
@@ -32,15 +32,15 @@ docker compose up --build        # http://localhost:8080, no keys, no .env
 Without Docker (Node 24):
 
 ```bash
-npm ci
-npm run dev          # http://localhost:5173
-npm run typecheck    # every package
-npm test             # 141 tests in packages/core, plus the tests of packages/contract and apps/api
+pnpm install
+pnpm dev          # http://localhost:5173
+pnpm typecheck    # every package
+pnpm test             # 201 tests in packages/core, plus the tests of packages/contract and apps/api
                      # (the API tests run on an in-process Postgres: no Docker needed)
-npm run build        # typecheck + production build into apps/web/dist
-npm run check        # everything the pre-push guard runs
-npm run smoke        # start the Docker image and check what it serves (needs Docker)
-npm run e2e          # TestSutra end-to-end scripts against a running copy (set KAABIL_TESTSUTRA to its path)
+pnpm build        # typecheck + production build into apps/web/dist
+pnpm check        # everything the pre-push guard runs
+pnpm smoke        # start the Docker image and check what it serves (needs Docker)
+pnpm e2e          # TestSutra end-to-end scripts against a running copy (set KAABIL_TESTSUTRA to its path)
 ```
 
 The Docker image build calls the web workspace's own build script, so the container does not need Turborepo to run.
@@ -95,7 +95,7 @@ The routes, bodies and answers are the schemas in `packages/contract`. Every err
 
 **Custom voice.** A family member records their own voice reading one of Kaabil's fixed sentences, with the person's name and the medicine filled in. The server lists those sentences (`GET /api/care/groups/:id/voice`) and stores a recording only for a listed sentence, only with the recorder's consent (the `x-voice-consent` header), only if it is an allowed audio type whose first bytes match that type, and between 200 bytes and 1.5 MB. The person's phone asks for the list (the sentence each recording says, not a way to say anything else) and plays a recording instead of the synthetic voice only when it is about to say that exact sentence; otherwise, or if a recording cannot play, the synthetic voice speaks. A recording is retired when its sentence changes (a renamed medicine). Before upload the browser trims the silence, evens out the loudness and writes a small mono 16 kHz WAV (at most 15 seconds, about 32 KB a second). Recordings can be deleted one by one or all at once, and go with the group. This is the one place audio is stored; it is the family member's own voice, with their consent. Making synthetic speech in someone's voice (voice cloning) is not built.
 
-**End-to-end scripts** (`tests/e2e`, `npm run e2e`) drive the test page with TestSutra: a dose answered with the buttons reaches the family live; an emergency and a missed dose alert the family, who acknowledge; a family member records their voice, the person's phone plays it, and the family deletes it.
+**End-to-end scripts** (`tests/e2e`, `pnpm e2e`) drive the test page with TestSutra: a dose answered with the buttons reaches the family live; an emergency and a missed dose alert the family, who acknowledge; a family member records their voice, the person's phone plays it, and the family deletes it.
 
 ## 4. Word rules (`interpret`)
 
@@ -173,7 +173,7 @@ The family adds medicines with a line such as `Metformin 500, 1-0-1` (morning, n
 
 ## 7. Test coverage
 
-`npm test` runs 141 tests (Vitest) in `packages/core`:
+`pnpm test` runs 201 tests (Vitest) in `packages/core`:
 
 | Group | What it covers |
 |---|---|

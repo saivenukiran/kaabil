@@ -38,9 +38,19 @@ export const te = defineLanguage({
     // Substring match on purpose: Telugu words carry suffixes (పడిపోయాను, పడిపోయారు).
     emergency: ['ఛాతీ నొప్పి', 'ఛాతీలో నొప్పి', 'ఛాతి నొప్పి', 'ఛాతిలో నొప్పి', 'చాతీ నొప్పి', 'చాతీలో నొప్పి', 'చాతి నొప్పి', 'చాతిలో నొప్పి', 'పడిపోయ'],
   },
-  // Only the Telugu already in the team's prompt. The rest of the person screen shows the
-  // English text until a native speaker supplies and reviews the Telugu.
+  // Person-screen translations are drafts and require native-speaker review.
   ui: {
+    startHint: 'ఫోన్ మాట్లాడటానికి మరియు వినడానికి ఒకసారి నొక్కండి',
+    tryHint: '08:00 చేరుకోవడానికి డెమో సమయాన్ని ముందుకు జరపండి.',
+    typedLabel: 'వాయిస్ పనిచేయకపోతే టైప్ చేయండి',
     typedPlaceholder: 'వేసుకున్నాను',
+    send: 'పంపండి',
+    sos: 'SOS',
+    disclaimer: 'ఇది వైద్య పరికరం కాదు',
+    close: 'మూసివేయండి',
+    speakAria: 'మాట్లాడండి',
+    micBlocked: 'మైక్రోఫోన్ అనుమతి లేదు. బటన్లు వాడండి లేదా టైప్ చేయండి.',
+    micUnsupported: 'ఈ బ్రౌజర్ వినలేదు. బటన్లు వాడండి లేదా టైప్ చేయండి.',
+    noVoice: (name) => `ఈ పరికరంలో ${name} వాయిస్ లేదు. మాటలు తెరపై కనిపిస్తాయి.`,
   },
 });
