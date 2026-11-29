@@ -39,6 +39,7 @@ db (Postgres 16, not published)
 |---|---|
 | `server.ts` | Connects to Postgres (waits for it), runs the migrations, starts the missed-dose check and the HTTP server |
 | `app.ts` | Builds the Hono app: request logging, headers, body limits, `/api/health`, mounts Better Auth and the routes |
+| `lifecycle.ts` | Database pool limits (5 s to get a connection, 20 s per query, 20 s for an open transaction); a listener so a failing idle connection cannot crash the process; a clean shutdown on SIGTERM/SIGINT (stop the sweep, stop listening, close live streams after 2 s, close the database, exit; forced after 8 s); unhandled rejections are logged and the server carries on, an uncaught exception stops it cleanly so the restart policy brings it back |
 | `config.ts` | Reads the environment; a secret may be given directly or as a file (`NAME_FILE`) |
 | `auth.ts` | Better Auth set-up: email and password (10 to 128 characters), 30-day sessions, cookie flags, rate limits, the organization plugin |
 | `routes/care.ts` | The family's routes (behind a session): groups, medicines, pairing codes, devices, doses, alerts, stream, poll, custom voice |

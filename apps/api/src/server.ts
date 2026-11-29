@@ -9,12 +9,14 @@ import { createApp } from './app';
 import { createAuth } from './auth';
 import { Bus } from './bus';
 import { loadConfig } from './config';
+import { guardPool, installProcessGuards, makeShutdown, poolOptions } from './lifecycle';
 import { startSweep } from './sweep';
 
 const config = loadConfig();
 const log = pino({ level: config.logLevel, redact: ['req.headers.authorization', 'req.headers.cookie'] });
 
-const pool = new Pool({ connectionString: config.databaseUrl, max: 10 });
+const pool = new Pool(poolOptions(config.databaseUrl));
+guardPool(pool, log);
 const db = drizzle(pool, { schema });
 
 async function waitForDatabase(): Promise<void> {
@@ -37,6 +39,7 @@ log.info('migrations applied');
 const auth = createAuth({ db, secret: config.authSecret, baseUrl: config.baseUrl, trustedOrigins: config.trustedOrigins });
 const deps = { db, auth, bus: new Bus(), config, now: () => Date.now(), log };
 const app = createApp(deps);
-startSweep(deps);
+const stopSweep = startSweep(deps);
 
-serve({ fetch: app.fetch, port: config.port, hostname: '0.0.0.0' }, (i) => log.info({ port: i.port, devConsole: config.devConsole }, 'kaabil api listening'));
+const server = serve({ fetch: app.fetch, port: config.port, hostname: '0.0.0.0' }, (i) => log.info({ port: i.port, devConsole: config.devConsole }, 'kaabil api listening'));
+installProcessGuards(process, log, makeShutdown({ server, pool, stopSweep, log, exit: (code) => process.exit(code) }));
