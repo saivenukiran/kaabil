@@ -2,6 +2,7 @@
   "name": "@kaabil/edge",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "description": "The Cloudflare Worker that puts the app on HTTPS: it serves the built screens as static assets and forwards /api to the backend.",
   "type": "module",
   "scripts": {

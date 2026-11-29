@@ -2,6 +2,7 @@
   "name": "@kaabil/core",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Kaabil dose dialogue, Yes/No word rules and phrase tables. Pure TypeScript, no DOM.",
   "type": "module",
   "exports": {

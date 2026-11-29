@@ -2,6 +2,7 @@
   "name": "@kaabil/voice",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Kaabil speech for the browser: one SpeechPort (Web Speech API, or a recorded clip of a family member), and the framework-free turn loop that speaks, listens and feeds the dialogue.",
   "type": "module",
   "exports": {
