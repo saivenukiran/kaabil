@@ -802,7 +802,7 @@ Errors
 | Status | When |
 |---|---|
 | 401 | The device token is missing, malformed, revoked or unknown |
-| 400 | The medicine is not on this phone's plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), or the body is invalid |
+| 400 | The medicine is not on this phone's plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), the time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid |
 | 413 | The body is larger than allowed |
 
 With curl
@@ -878,7 +878,7 @@ Errors
 | Status | When |
 |---|---|
 | 401 | The device token is missing, malformed, revoked or unknown |
-| 400 | The body is not valid JSON or does not match the schema (unknown fields are refused) |
+| 400 | The time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid |
 
 With curl
 
