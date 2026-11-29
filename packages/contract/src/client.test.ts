@@ -71,3 +71,12 @@ describe('the device client', () => {
     expect(r).toEqual({ created: false, reason: 'no_consent' });
   });
 });
+
+describe('Better Auth errors keep their reason (PR #33 UI-05)', () => {
+  it('reads {code, message} and the rate limit wait', async () => {
+    const wrong = createClient({ fetch: fake(() => json({ code: 'INVALID_EMAIL_OR_PASSWORD', message: 'Invalid email or password' }, 401)).f });
+    await expect(wrong.auth.signIn({ email: 'a@example.test', password: 'x' })).rejects.toMatchObject({ status: 401, code: 'invalid_email_or_password', message: 'Invalid email or password' });
+    const busy = createClient({ fetch: fake(() => new Response(JSON.stringify({ message: 'Too many requests' }), { status: 429, headers: { 'x-retry-after': '42' } })).f });
+    await expect(busy.auth.signIn({ email: 'a@example.test', password: 'x' })).rejects.toMatchObject({ status: 429, code: 'rate_limited', message: 'Too many tries. Wait 42 seconds and try again.' });
+  });
+});
