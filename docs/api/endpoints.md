@@ -918,6 +918,7 @@ Errors
 |---|---|
 | 401 | There is no signed-in session |
 | 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
+| 429 | 20 streams are already open for this family (code `too_many_streams`). The client retries by itself |
 
 With curl
 
@@ -997,6 +998,7 @@ Errors
 | Status | When |
 |---|---|
 | 401 | The device token is missing, malformed, revoked or unknown |
+| 429 | 20 streams are already open for the phones of this group (code `too_many_streams`). The client retries by itself |
 
 With curl
 

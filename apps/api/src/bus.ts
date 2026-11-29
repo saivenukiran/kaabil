@@ -23,6 +23,7 @@ export class Bus {
   private listeners = new Map<string, Set<Listener>>();
   private logs = new Map<string, Logged[]>();
   private seq = 0;
+  private streams = new Map<string, number>();
   private key = (groupId: string, a: Audience) => `${a}:${groupId}`;
 
   subscribe(groupId: string, audience: Audience, fn: Listener): () => void {
@@ -77,6 +78,26 @@ export class Bus {
       timer = setTimeout(done, ms);
       signal?.addEventListener('abort', done);
     });
+  }
+
+  /**
+   * Reserve one place for a live stream, or get nothing back when `max` are already open for this group
+   * and audience. The returned function gives the place back; calling it twice is harmless, so every way
+   * a stream can end (the client leaves, the user is removed, an error) may call it.
+   */
+  reserveStream(groupId: string, audience: Audience, max: number): (() => void) | undefined {
+    const k = this.key(groupId, audience);
+    const open = this.streams.get(k) ?? 0;
+    if (open >= max) return undefined;
+    this.streams.set(k, open + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const left = (this.streams.get(k) ?? 1) - 1;
+      if (left <= 0) this.streams.delete(k);
+      else this.streams.set(k, left);
+    };
   }
 
   count(groupId: string, audience: Audience): number {

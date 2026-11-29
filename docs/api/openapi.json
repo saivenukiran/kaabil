@@ -2289,6 +2289,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "20 streams are already open for this family (code `too_many_streams`). The client retries by itself",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2952,6 +2962,16 @@
           },
           "401": {
             "description": "The device token is missing, malformed, revoked or unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "20 streams are already open for the phones of this group (code `too_many_streams`). The client retries by itself",
             "content": {
               "application/json": {
                 "schema": {

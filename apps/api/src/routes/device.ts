@@ -12,7 +12,7 @@ import { createAlert } from '../alertsService';
 import { HttpError, parseBody, unauthorized } from '../http';
 import { deviceDto, doseDto, listMedicines, planFor } from '../repo';
 import { getIceServers } from '../iceServers';
-import { MAX_PHONES_PER_GROUP } from '../limits';
+import { MAX_PHONES_PER_GROUP, MAX_STREAMS_PER_GROUP } from '../limits';
 import { pollAnswer } from './poll';
 import { relaySignal } from './calls';
 import { bearer, newDeviceToken, newId, RateLimiter, sha256 } from '../security';
@@ -106,11 +106,16 @@ export function deviceRoutes(d: Deps) {
 
   app.get('/events', async (c) => {
     const dev = c.get('device');
+    const release = d.bus.reserveStream(dev.groupId, 'device', MAX_STREAMS_PER_GROUP);
+    if (!release) throw new HttpError(429, 'too_many_streams', 'Too many screens are open on this phone. Close one and try again.');
     c.header('Cache-Control', 'no-store');
     c.header('X-Accel-Buffering', 'no');
     return streamSSE(c, async (stream) => {
       const off = d.bus.subscribe(dev.groupId, 'device', (e) => void stream.writeSSE({ data: JSON.stringify(e) }));
-      stream.onAbort(off);
+      stream.onAbort(() => {
+        off();
+        release();
+      });
       try {
         while (!stream.aborted) {
           await stream.writeSSE({ data: JSON.stringify({ type: 'ping', at: d.now() }) });
@@ -120,6 +125,7 @@ export function deviceRoutes(d: Deps) {
         }
       } finally {
         off();
+        release();
       }
     });
   });
