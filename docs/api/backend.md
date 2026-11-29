@@ -109,11 +109,11 @@ Everything a family can reach carries the care group's id, and every query filte
 
 ```bash
 docker compose up --build                  # the whole backend with no keys: http://localhost:8080
-npm test                                   # every package's tests (the API tests run on an in-process Postgres: no Docker)
-npm run smoke                              # builds and starts the images, then walks the real flow through the proxy
-npm run e2e                                # TestSutra browser scripts against a running copy
-npm run docs:check                         # the numbers in the docs and the generated API reference match the code
-npm run seed                               # a fictional demo family and a pairing code
+pnpm test                                   # every package's tests (the API tests run on an in-process Postgres: no Docker)
+pnpm smoke                              # builds and starts the images, then walks the real flow through the proxy
+pnpm e2e                                # TestSutra browser scripts against a running copy
+pnpm docs:check                         # the numbers in the docs and the generated API reference match the code
+pnpm seed                               # a fictional demo family and a pairing code
 ```
 
 | Test | What it covers |
@@ -123,7 +123,7 @@ npm run seed                               # a fictional demo family and a pairi
 | `packages/contract` | The schemas, the typed client, the event reader and its polling fallback, the route list |
 | `scripts/smoke.mjs` | The real flow through the real proxy, security headers, closed ports |
 
-**To add an endpoint:** write the route, add its entry to `packages/contract/src/routes.ts` (summary, who may call it, schemas, an example, the errors), add its client call to `CLIENT_CALLS`, run `npx tsx scripts/gen-api-docs.mjs`, and commit the regenerated files. The tests fail until all of these agree.
+**To add an endpoint:** write the route, add its entry to `packages/contract/src/routes.ts` (summary, who may call it, schemas, an example, the errors), add its client call to `CLIENT_CALLS`, run `pnpm exec tsx scripts/gen-api-docs.mjs`, and commit the regenerated files. The tests fail until all of these agree.
 
 ## Known limits
 

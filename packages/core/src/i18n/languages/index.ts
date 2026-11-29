@@ -1,13 +1,18 @@
 /**
- * The language registry. The prototype supports Telugu (primary) and English.
+ * The language registry. Non-English translations are drafts pending review.
  * To add a language: create `<code>.ts` next to this file and add it to LANGUAGES.
  * Read README.md in this folder first; `languages.test.ts` checks the new file is complete.
  */
 import type { LanguageDef } from '../language';
 import { en } from './en';
 import { te } from './te';
+import { hi } from './hi';
+import { ml } from './ml';
+import { ta } from './ta';
+import { kn } from './kn';
+import { bn } from './bn';
 
-export const LANGUAGES = [te, en] as const;
+export const LANGUAGES = [te, en, hi, ml, ta, kn, bn] as const;
 
 /** Union of the registered codes. It grows by itself when a language is added above. */
 export type LangCode = (typeof LANGUAGES)[number]['code'];

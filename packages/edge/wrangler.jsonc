@@ -1,5 +1,5 @@
 {
-  // The Worker that puts Kaabil on HTTPS. Deploy with: npx wrangler deploy (see README.md).
+  // The Worker that puts Kaabil on HTTPS. Deploy with: pnpm dlx wrangler@4 deploy (see README.md).
   "name": "kaabil",
   "main": "src/worker.ts",
   "compatibility_date": "2026-11-01",

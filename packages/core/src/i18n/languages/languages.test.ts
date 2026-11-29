@@ -19,7 +19,8 @@ describe('the registry', () => {
   it('knows its own codes and nothing else', () => {
     expect(isLangCode('te')).toBe(true);
     expect(isLangCode('en')).toBe(true);
-    expect(isLangCode('hi')).toBe(false);
+    expect(isLangCode('hi')).toBe(true);
+    expect(isLangCode('fr')).toBe(false);
     expect(isLangCode(undefined)).toBe(false);
   });
 });
@@ -81,6 +82,35 @@ describe('English is the full set of person-screen strings', () => {
   it('has every key', () => {
     const en = getLanguage('en');
     for (const k of UI_KEYS) expect(en.ui[k], k).toBeDefined();
+  });
+});
+
+describe.each([
+  ['hi', 'हाँ', 'नहीं', 'हाँ नहीं'],
+  ['ta', 'ஆம்', 'இல்லை', 'ஆம் இல்லை'],
+  ['kn', 'ಹೌದು', 'ಇಲ್ಲ', 'ಹೌದು ಇಲ್ಲ'],
+  ['ml', 'അതെ', 'ഇല്ല', 'അതെ ഇല്ല'],
+  ['bn', 'হ্যাঁ', 'না', 'হ্যাঁ না'],
+])('%s dose answers', (code, yes, no, mixed) => {
+  it('recognizes explicit answers and rejects a mixed answer', () => {
+    expect(isLangCode(code)).toBe(true);
+    expect(interpret(yes)).toBe('yes');
+    expect(interpret(no)).toBe('no');
+    expect(interpret(mixed)).toBe('mixed');
+    expect(detectLang(yes, 'en')).toBe(code);
+  });
+});
+
+describe.each([
+  ['नहीं ली', 'ली'],
+  ['எடுக்கவில்லை', 'எடுத்தேன்'],
+  ['ತೆಗೆದುಕೊಂಡಿಲ್ಲ', 'ತೆಗೆದುಕೊಂಡೆ'],
+  ['കഴിച്ചില്ല', 'കഴിച്ചു'],
+  ['খাইনি', 'খেয়েছি'],
+])('negated and affirmative dose claims', (negated, claim) => {
+  it('does not record a negated claim as taken', () => {
+    expect(['no', 'notyet', 'unclear']).toContain(interpret(negated));
+    expect(interpret(claim)).toBe('claim');
   });
 });
 

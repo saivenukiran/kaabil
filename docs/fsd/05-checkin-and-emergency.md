@@ -39,7 +39,7 @@ Release P: emergency phrases and the SOS button are built; the daily check-in is
 
 | AC | Given | When | Then |
 |---|---|---|---|
-| AC-CHK-03-1 | The emergency message in each language | `npm test` runs | it contains 112 |
+| AC-CHK-03-1 | The emergency message in each language | `pnpm test` runs | it contains 112 |
 | AC-CHK-03-2 (F) | A native speaker and a doctor review the emergency list | the list is changed | it is changed in the language file only, with a test for each new phrase |
 
 > Open question: which phrases beyond chest pain and a fall belong in the list (breathlessness, bleeding, stroke signs). Needs a clinician's input before the pilot.

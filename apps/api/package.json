@@ -7,14 +7,15 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
+    "dev:lite": "tsx src/devLite.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "@kaabil/contract": "*",
-    "@kaabil/core": "*",
-    "@kaabil/db": "*",
+    "@kaabil/contract": "workspace:*",
+    "@kaabil/core": "workspace:*",
+    "@kaabil/db": "workspace:*",
     "better-auth": "^1.7.28",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.23",
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^26.6.11",
+    "@types/pg": "8.23.1",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

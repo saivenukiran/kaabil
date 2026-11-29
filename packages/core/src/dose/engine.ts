@@ -118,7 +118,8 @@ function nextDueSlot(w: AppState): { slotId: string; medicineId: string } | unde
     for (const t of m.times) {
       const id = slotId(m.id, w.clockMs, t);
       const at = atTimeOfDay(w.clockMs, t);
-      if (at <= w.clockMs && !w.handled.includes(id)) due.push({ slotId: id, medicineId: m.id, at });
+      // A dose already taken is never reminded again, even when "remind now" cleared its mark.
+      if (at <= w.clockMs && !w.handled.includes(id) && !w.doses.some((d) => d.slotId === id)) due.push({ slotId: id, medicineId: m.id, at });
     }
   }
   due.sort((a, b) => a.at - b.at);

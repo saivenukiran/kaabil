@@ -22,7 +22,7 @@ A phone only lets a page use the microphone on an HTTPS address, so for testing 
 
 ### The test page
 
-<http://localhost:8080/test/> is a plain page with the **family phone** and the **person's phone** side by side, both on the real backend. Sign up, create the care group, add `Metformin 500, 1-0-1` (or a medicine due in 2 minutes), make a pairing code (it is filled in on the person's phone), press **Remind now**, and answer with the buttons, the microphone or the text box. The family side shows the dose or alert as it happens. The family phone can also **record its own voice** reading Kaabil's sentences; the person's phone then plays that recording instead of the synthetic voice. `npm run seed` makes a fictional demo family (Amma, Telugu, two medicines) and prints a fresh pairing code, so a demo starts in seconds. Run the three end-to-end scripts with TestSutra: `npm run e2e` (set `KAABIL_TESTSUTRA` to the path of `testsutra-windows-x64.exe`).
+<http://localhost:8080/test/> is a plain page with the **family phone** and the **person's phone** side by side, both on the real backend. Sign up, create the care group, add `Metformin 500, 1-0-1` (or a medicine due in 2 minutes), make a pairing code (it is filled in on the person's phone), press **Remind now**, and answer with the buttons, the microphone or the text box. The family side shows the dose or alert as it happens. The family phone can also **record its own voice** reading Kaabil's sentences; the person's phone then plays that recording instead of the synthetic voice. `pnpm seed` makes a fictional demo family (Amma, Telugu, two medicines) and prints a fresh pairing code, so a demo starts in seconds. Run the three end-to-end scripts with TestSutra: `pnpm e2e` (set `KAABIL_TESTSUTRA` to the path of `testsutra-windows-x64.exe`).
 
 ### The test console
 
@@ -31,17 +31,17 @@ Until the app screens are connected to the backend, <http://localhost:8080/dev> 
 Check that it started and serves safely (needs Docker, or a running copy):
 
 ```bash
-npm run smoke                          # builds and starts the image, checks it, stops it
-npm run smoke -- http://localhost:8080 # checks a copy that is already running
+pnpm smoke                          # builds and starts the image, checks it, stops it
+pnpm smoke http://localhost:8080 # checks a copy that is already running
 ```
 
 Without Docker (Node 24):
 
 ```bash
-npm ci
-npm run dev        # http://localhost:5173
-npm test           # unit and API tests (the API tests run on an in-process Postgres, no Docker needed)
-npm run build      # typecheck + production build
+pnpm install
+pnpm dev        # http://localhost:5173
+pnpm test           # unit and API tests (the API tests run on an in-process Postgres, no Docker needed)
+pnpm build      # typecheck + production build
 ```
 
 ## Try the core flow (about 90 seconds)
@@ -74,13 +74,14 @@ The **Test panel** tab runs 12 scripted scenarios and shows expected versus actu
 
 | Document | For |
 |---|---|
+| [AGENTS.md](AGENTS.md) | How people and AI agents work in this repo: map, commands, the rules that are easy to break, git and PRs |
 | [docs/PRD.md](docs/PRD.md) | Problem, users, requirements, how we will know it works, what is not verified |
 | [docs/SPECS.md](docs/SPECS.md) | Architecture, the dose state machine, word rules, timings, tests, security |
 | [docs/fsd/](docs/fsd/README.md) | Functional specification: every feature with acceptance criteria, prototype vs finale vs later, security between the UI and the backend |
 
 ## How it is built
 
-A [Turborepo](https://turborepo.dev) monorepo (npm workspaces): `apps/web` is the React app, `apps/api` is the backend, `packages/core` is the pure logic that any future app can reuse, `packages/contract` holds the request and response schemas and a typed client shared by the app and the API, and `packages/db` is the database schema and migrations.
+A [Turborepo](https://turborepo.dev) monorepo (pnpm workspaces): `apps/web` is the React app, `apps/api` is the backend, `packages/core` is the pure logic that any future app can reuse, `packages/contract` holds the request and response schemas and a typed client shared by the app and the API, and `packages/db` is the database schema and migrations. `apps/mobile` is a Flutter prototype of the mobile design, outside the pnpm workspace.
 
 - React 19, TypeScript (strict), Vite, Vitest for the app. The backend uses Hono, Better Auth (sign-in, sessions and the care-group roles; we do not write our own), Drizzle with Postgres, Zod and pino. The app screens still keep their state in the browser (`localStorage`) until they are connected to the backend.
 - `packages/core/src/dose/dialogue.ts` is a pure state machine for the dose conversation, with no clock, storage or speech in it. `packages/core/src/voice/words.ts` holds the Yes/No rules. Telugu negation is a verb ending, so the rules match endings such as `లేదు`, and any No beats any Yes.
@@ -88,7 +89,7 @@ A [Turborepo](https://turborepo.dev) monorepo (npm workspaces): `apps/web` is th
 
 ## Before you push
 
-`npm ci` installs a pre-push guard (`scripts/hooks/pre-push`). Before every push it checks the commits and runs typecheck, tests, the production build and, where Docker exists, the compose file and image build. It blocks pushes that contain secrets, email addresses, local paths, attribution trailers or env files, and direct pushes to `main`. GitHub Actions is not used. Run the same checks by hand with `npm run check`.
+`pnpm install` installs a pre-push guard (`scripts/hooks/pre-push`). Before every push it checks the commits and runs typecheck, tests, the production build and, where Docker exists, the compose file and image build. It blocks pushes that contain secrets, email addresses, local paths, attribution trailers or env files, and direct pushes to `main`. GitHub Actions is not used. Run the same checks by hand with `pnpm check`.
 
 ## Team
 

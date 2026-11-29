@@ -34,10 +34,10 @@ How Kaabil speaks, listens and understands, and how a language is added. Legend:
 
 | AC | Given | When | Then |
 |---|---|---|---|
-| AC-LANG-02-1 | A new language file with an empty message | `npm test` runs | the completeness test fails and names the language and the message |
-| AC-LANG-02-2 | A language where one word is both Yes and No | `npm test` runs | the test fails and names the word |
+| AC-LANG-02-1 | A new language file with an empty message | `pnpm test` runs | the completeness test fails and names the language and the message |
+| AC-LANG-02-2 | A language where one word is both Yes and No | `pnpm test` runs | the test fails and names the word |
 | AC-LANG-02-3 | A made-up language registered only in the test | it is used | it speaks, is understood, is detected by script, and untranslated screen strings show in English, with no change to application code |
-| AC-LANG-02-4 | The emergency message of a language lacks the number 112 | `npm test` runs | the test fails |
+| AC-LANG-02-4 | The emergency message of a language lacks the number 112 | `pnpm test` runs | the test fails |
 
 ### FR-LANG-03 Language switch — P, built
 
@@ -94,7 +94,7 @@ How Kaabil speaks, listens and understands, and how a language is added. Legend:
 
 | AC | Given | When | Then |
 |---|---|---|---|
-| AC-LANG-08-1 | A pack is promoted | `npm test` runs | the completeness tests for the new language pass |
+| AC-LANG-08-1 | A pack is promoted | `pnpm test` runs | the completeness tests for the new language pass |
 | AC-LANG-08-2 | A promoted language has no reviewed wording | the app lists it | it is marked as a draft |
 | AC-LANG-08-3 | A language's phone voice does not exist | it is selected | the text-only fallback of FR-LANG-04 applies and the Roadmap says so |
 

@@ -1,7 +1,7 @@
 // Generates the API reference from the route list and the schemas, so it cannot drift from the code:
 //
-//   npx tsx scripts/gen-api-docs.mjs            writes docs/api/endpoints.md and docs/api/openapi.json
-//   npx tsx scripts/gen-api-docs.mjs --check    exits 1 if the committed files are out of date (run by docs:check)
+//   pnpm exec tsx scripts/gen-api-docs.mjs            writes docs/api/endpoints.md and docs/api/openapi.json
+//   pnpm exec tsx scripts/gen-api-docs.mjs --check    exits 1 if the committed files are out of date (run by docs:check)
 //
 // The route list is packages/contract/src/routes.ts; tests make sure it matches the real server.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -131,7 +131,7 @@ function section(r) {
 const md = [
   '# API reference',
   '',
-  '> **Generated** from `packages/contract/src/routes.ts` and the schemas in `packages/contract/src/schemas.ts` by `scripts/gen-api-docs.mjs`. Do not edit by hand; run `npx tsx scripts/gen-api-docs.mjs`. Tests check that this list is exactly the server\'s endpoints. The same content as OpenAPI 3.1 is in [`openapi.json`](openapi.json).',
+  '> **Generated** from `packages/contract/src/routes.ts` and the schemas in `packages/contract/src/schemas.ts` by `scripts/gen-api-docs.mjs`. Do not edit by hand; run `pnpm exec tsx scripts/gen-api-docs.mjs`. Tests check that this list is exactly the server\'s endpoints. The same content as OpenAPI 3.1 is in [`openapi.json`](openapi.json).',
   '',
   'Start with the [guide](README.md) for conventions (errors, sign-in, live events) and a worked example. The `curl` examples assume `BASE` is the address (for example `http://localhost:8080`), `cookies.txt` is a cookie jar from signing in, and `DEVICE_TOKEN` is the token from pairing.',
   '',
@@ -195,7 +195,7 @@ const files = [['docs/api/endpoints.md', md], ['docs/api/openapi.json', json]];
 if (check) {
   const stale = files.filter(([p, c]) => !existsSync(p) || readFileSync(p, 'utf8').replace(/\r\n/g, '\n') !== c).map(([p]) => p);
   if (stale.length) {
-    console.log(`Out of date: ${stale.join(', ')}. Run: npx tsx scripts/gen-api-docs.mjs`);
+    console.log(`Out of date: ${stale.join(', ')}. Run: pnpm exec tsx scripts/gen-api-docs.mjs`);
     process.exit(1);
   }
   console.log(`API reference is up to date (${ROUTES.length} endpoints).`);

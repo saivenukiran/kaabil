@@ -11,7 +11,10 @@ describe('group schemas', () => {
     expect(CreateGroupSchema.safeParse({ ...group, admin: true }).success).toBe(false);
   });
   it('rejects a language that is not registered', () => {
-    expect(CreateGroupSchema.safeParse({ ...group, lang: 'hi' }).success).toBe(false);
+    expect(CreateGroupSchema.safeParse({ ...group, lang: 'fr' }).success).toBe(false);
+  });
+  it.each(['en', 'hi', 'te', 'ml', 'ta', 'kn', 'bn'])('accepts registered language %s', (lang) => {
+    expect(CreateGroupSchema.safeParse({ ...group, lang }).success).toBe(true);
   });
   it('rejects an empty person name', () => {
     expect(CreateGroupSchema.safeParse({ ...group, personName: '' }).success).toBe(false);

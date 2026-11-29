@@ -1,6 +1,6 @@
 // One command to bring the demo up for testing on a phone:
 //
-//   KAABIL_EDGE_URL=https://kaabil.<account>.workers.dev npm run up --workspace @kaabil/edge
+//   KAABIL_EDGE_URL=https://kaabil.<account>.workers.dev pnpm --filter @kaabil/edge run up
 //
 // It (1) starts the backend with `docker compose`, telling it the public address people will open,
 // (2) starts a Cloudflare quick tunnel to this machine, (3) tells the Worker where the tunnel is
@@ -8,7 +8,7 @@
 // because the tunnel dies when this does. Press Ctrl-C to stop the tunnel.
 //
 // Needs: Docker running; `cloudflared` (KAABIL_CLOUDFLARED=<path to the exe>, or on the PATH);
-// `npx wrangler login` done once; the Worker deployed (`npx wrangler deploy` in packages/edge).
+// `pnpm dlx wrangler@4 login` done once; the Worker deployed (`pnpm dlx wrangler@4 deploy` in packages/edge).
 import { spawn, spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,8 +59,8 @@ if (!origin) {
 console.log(`   tunnel: ${origin}`);
 
 console.log('3. Telling the Worker where the backend is...');
-if (run('npx', ['--yes', 'wrangler@4', 'kv', 'key', 'put', 'origin', origin, '--binding', 'CONFIG', '--remote'], { cwd: edgeDir }).status !== 0) {
-  console.log('Could not set the backend address. Run `npx wrangler login` once, and deploy the Worker.');
+if (run('pnpm', ['dlx', 'wrangler@4', 'kv', 'key', 'put', 'origin', origin, '--binding', 'CONFIG', '--remote'], { cwd: edgeDir }).status !== 0) {
+  console.log('Could not set the backend address. Run `pnpm dlx wrangler@4 login` once, and deploy the Worker.');
   tunnel.kill();
   process.exit(1);
 }

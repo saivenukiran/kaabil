@@ -10,7 +10,7 @@
 <!-- Commands you ran and what you saw. For voice changes, say which browser and device. -->
 
 ## Checklist
-- [ ] `npm ci && npm run typecheck && npm test && npm run build` pass
+- [ ] `pnpm install && pnpm typecheck && ppnpm test && pnpm build` pass
 - [ ] `docker compose up --build` shows the main screen with no `.env` file (or "not run: no Docker")
 - [ ] No secrets, API keys, email addresses, phone numbers or local paths in this diff
 - [ ] No internal documents copied into this repo

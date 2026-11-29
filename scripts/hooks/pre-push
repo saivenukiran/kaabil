@@ -2,8 +2,8 @@
 # Pre-push guard. Every check the team agreed on runs here, on your machine, so the
 # project does not depend on GitHub Actions (our minutes are limited and Actions is off).
 #
-#   git push            runs automatically (npm install turns it on: core.hooksPath)
-#   npm run check       runs the same checks by hand against origin/main..HEAD
+#   git push            runs automatically (pnpm install turns it on: core.hooksPath)
+#   pnpm check          runs the same checks by hand against origin/main..HEAD
 #
 # Skipping: `git push --no-verify` skips this guard. Do not, except in an emergency,
 # and write it in the internal decisions list.
@@ -49,7 +49,8 @@ SECRET_RE='ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}
 EMAIL_RE='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
 PATH_RE='[A-Za-z]:\\(Users|GitHub|Claude)|/home/[a-z][a-z0-9_-]+/'
 TRAILER_RE='co-authored-by:|claude-session:|generated with|claude code'
-FORBIDDEN_FILE_RE='(^|/)\.env(\..*)?$|\.(pem|key|p12|pfx)$|(^|/)(CLAUDE|MEMORY)\.md$|(^|/)node_modules/|(^|/)dist/|(^|/)\.turbo/'
+# The root CLAUDE.md is shared (it points to AGENTS.md); nested or personal CLAUDE.md and MEMORY.md stay out.
+FORBIDDEN_FILE_RE='(^|/)\.env(\..*)?$|\.(pem|key|p12|pfx)$|/CLAUDE\.md$|(^|/)MEMORY\.md$|(^|/)node_modules/|(^|/)dist/|(^|/)\.turbo/'
 
 for range in "${RANGES[@]}"; do
   step "Commits in $range"
@@ -70,7 +71,7 @@ for range in "${RANGES[@]}"; do
   [ -n "$bad" ] && { echo "$bad"; fail "forbidden file in the push."; }
 
   step "4. No secrets, personal emails or local paths in added lines"
-  added=$(git diff -U0 "$range" -- . ':!package-lock.json' | grep -E '^\+' | grep -vE '^\+\+\+' || true)
+  added=$(git diff -U0 "$range" -- . ':!pnpm-lock.yaml' | grep -E '^\+' | grep -vE '^\+\+\+' || true)
   bad=$(printf '%s\n' "$added" | grep -inE "$SECRET_RE" || true)
   [ -n "$bad" ] && { echo "$bad" | cut -c1-120; fail "possible secret in the diff (rotate it if it was ever real)."; }
   # users.noreply.github.com is the safe public address; example.test is a reserved fictional domain (RFC 2606).
@@ -83,14 +84,15 @@ done
 
 # ---- 3. Run the project checks --------------------------------------------------
 if [ ! -d node_modules ]; then
-  fail "node_modules is missing. Run: npm ci"
+  fail "node_modules is missing. Run: pnpm install"
   exit 1
 fi
 
-step "5. Typecheck"; npm run --silent typecheck || fail "typecheck failed"
-step "6. Unit tests"; npm test --silent || fail "tests failed"
-step "7. Production build"; npm run --silent build || fail "build failed"
+step "5. Typecheck"; pnpm --silent typecheck || fail "typecheck failed"
+step "6. Unit tests"; pnpm --silent test || fail "tests failed"
+step "7. Production build"; pnpm --silent build || fail "build failed"
 step "7b. Numbers in the docs match the code"; node scripts/check-docs.mjs || fail "a number in the docs is out of date (see the lines above)"
+step "7c. The Flutter app speaks the same lines as packages/core"; pnpm --silent exec tsx scripts/gen-mobile-languages.ts --check || fail "run: pnpm exec tsx scripts/gen-mobile-languages.ts"
 
 step "8. Docker (compose file and image)"
 if [ "${KAABIL_SKIP_DOCKER:-}" = "1" ]; then

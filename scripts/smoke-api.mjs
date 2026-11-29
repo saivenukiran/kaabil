@@ -1,4 +1,4 @@
-// API checks for `npm run smoke`: the real flow through the real proxy, with a throwaway family.
+// API checks for `pnpm smoke`: the real flow through the real proxy, with a throwaway family.
 // A person signs up, makes a care group, adds a medicine, pairs a phone with a code, the phone
 // logs a dose and raises an alert, and the family sees both, live. Fictional data only.
 

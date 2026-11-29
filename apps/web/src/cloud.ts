@@ -1,0 +1,266 @@
+/**
+ * The web app and the backend. Two links, each optional and independent:
+ *
+ *   family  a family member signed in (Better Auth cookie). The family screens show the care group
+ *           kept on the server (medicines, doses, alerts), live, and edits go to the server.
+ *   phone   this browser paired as the person's phone (device token). The dose conversation still
+ *           runs here, as the API intends: the plan comes from the server, and every dose and alert
+ *           the conversation records is sent to it.
+ *
+ * With neither, the app is the local demo it always was. One browser can hold both: then a dose
+ * answered on the person screen reaches the family screen through the server.
+ */
+import { useSyncExternalStore } from 'react';
+import { advance, initialState, type AppState, type LangCode, type ParsedMedicine } from '@kaabil/core';
+import { ApiError, applyPlan, createClient, newSent, planToState, remindNow, unsent, type AlertDto, type DoseDto, type GroupDto, type Me, type StreamStatus, type UpdateGroup } from '@kaabil/contract';
+import { getState, subscribe, update } from './store';
+
+const TOKEN_KEY = 'kaabil.web.device.v1';
+const GROUP_KEY = 'kaabil.web.group.v1';
+
+export interface Cloud {
+  /** null: not signed in (or not checked yet). */
+  me: Me | null;
+  group: GroupDto | null;
+  doses: DoseDto[];
+  alerts: AlertDto[];
+  live: StreamStatus | 'off';
+  /** This browser is the person's phone for this group. */
+  paired: string | null;
+  phoneLive: StreamStatus | 'off';
+  /** Doses and alerts the server has not confirmed yet. */
+  waiting: number;
+  error: string;
+}
+
+let cloud: Cloud = { me: null, group: null, doses: [], alerts: [], live: 'off', paired: null, phoneLive: 'off', waiting: 0, error: '' };
+const listeners = new Set<() => void>();
+const set = (patch: Partial<Cloud>) => {
+  cloud = { ...cloud, ...patch };
+  listeners.forEach((l) => l());
+};
+export const useCloud = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => cloud);
+export const getCloud = () => cloud;
+
+export const client = createClient();
+
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  put: (k: string, v: string | null) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } },
+};
+
+export const errorText = (e: unknown) => (e instanceof ApiError ? (e.status === 0 ? e.message : `${e.message} (${e.code})`) : e instanceof TypeError ? 'Cannot reach the server.' : String(e));
+
+/** Runs a call and shows its error on the screen instead of throwing. */
+async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
+  try {
+    const r = await f();
+    if (cloud.error) set({ error: '' });
+    return r;
+  } catch (e) {
+    set({ error: errorText(e) });
+    return undefined;
+  }
+}
+
+// ---------------------------------------------------------------- family
+
+let stopFamily: (() => void) | null = null;
+
+export async function refreshMe(): Promise<void> {
+  try {
+    const me = await client.family.me();
+    set({ me });
+    const want = store.get(GROUP_KEY);
+    const id = me.groups.find((g) => g.id === want)?.id ?? me.groups[0]?.id;
+    if (id) await openGroup(id);
+  } catch (e) {
+    // 401 just means "not signed in"; anything else is worth showing.
+    set({ me: null, group: null, doses: [], alerts: [], live: 'off', ...(e instanceof ApiError && e.status === 401 ? {} : { error: errorText(e) }) });
+  }
+}
+
+export const signIn = (email: string, password: string) => attempt(async () => { await client.auth.signIn({ email, password }); await refreshMe(); });
+export const signUp = (name: string, email: string, password: string) => attempt(async () => { await client.auth.signUp({ name, email, password }); await refreshMe(); });
+export const signOut = () => attempt(async () => {
+  await client.auth.signOut();
+  stopFamily?.();
+  stopFamily = null;
+  set({ me: null, group: null, doses: [], alerts: [], live: 'off' });
+});
+
+export async function openGroup(id: string): Promise<void> {
+  stopFamily?.();
+  const [group, d, a] = await Promise.all([client.family.group(id), client.family.doses(id), client.family.alerts(id)]);
+  store.put(GROUP_KEY, id);
+  set({ group, doses: d.doses, alerts: a.alerts });
+  stopFamily = client.family.events(id, {
+    onStatus: (live) => set({ live }),
+    onEvent: (e) => {
+      if (e.type === 'dose' && !cloud.doses.some((x) => x.id === e.dose.id)) set({ doses: [e.dose, ...cloud.doses] });
+      if (e.type === 'alert') set({ alerts: [e.alert, ...cloud.alerts.filter((x) => x.id !== e.alert.id)] });
+      if (e.type === 'plan' || e.type === 'device') void client.family.group(id).then((group) => set({ group }));
+    },
+  });
+}
+
+/** A new care group from what setup already holds on this browser: her name, address, language and medicines. */
+export const createGroupFromLocal = () => attempt(async () => {
+  const s = getState();
+  const g = await client.family.createGroup({ personName: s.person.name || 'Amma', address: s.person.address, lang: s.lang, consent: s.consent });
+  for (const m of s.medicines) await client.family.addMedicine(g.id, { name: m.name, strength: m.strength, times: m.times });
+  await refreshMe();
+  await openGroup(g.id);
+});
+
+const gid = () => cloud.group?.id;
+const reloadGroup = async () => { const id = gid(); if (id) set({ group: await client.family.group(id) }); };
+
+export const acknowledgeAlert = (alertId: string) => attempt(async () => {
+  const id = gid();
+  if (!id) return;
+  const a = await client.family.acknowledge(id, alertId);
+  set({ alerts: cloud.alerts.map((x) => (x.id === a.id ? a : x)) });
+});
+export const addMedicine = (m: ParsedMedicine) => attempt(async () => { const id = gid(); if (id) { await client.family.addMedicine(id, m); await reloadGroup(); } });
+export const removeMedicine = (mid: string) => attempt(async () => { const id = gid(); if (id) { await client.family.removeMedicine(id, mid); await reloadGroup(); } });
+export const pairingCode = () => attempt(async () => { const id = gid(); return id ? client.family.createPairingCode(id) : undefined; });
+/** Uses the dev console's "remind now" (on in local and test setups, off in real deployments). */
+export const remindHerNow = () => attempt(async () => { const id = gid(); if (id) await client.dev.remindNow(id); });
+export const revokeDevice = (did: string) => attempt(async () => { const id = gid(); if (id) { await client.family.revokeDevice(id, did); await reloadGroup(); } });
+
+/** Typing in a name field sends one change after a short pause, not one per key. */
+let patchTimer: ReturnType<typeof setTimeout> | undefined;
+let pending: UpdateGroup = {};
+export function updateGroup(patch: UpdateGroup): void {
+  if (!cloud.group) return;
+  set({ group: { ...cloud.group, ...patch } });
+  pending = { ...pending, ...patch };
+  clearTimeout(patchTimer);
+  patchTimer = setTimeout(() => {
+    const id = gid();
+    const body = pending;
+    pending = {};
+    if (id && !(body.personName === '')) void attempt(async () => { await client.family.updateGroup(id, body); });
+  }, 600);
+}
+
+/** The server's group in the shape the family screens draw: doses and alerts from the server, the clock now. */
+export function familyView(c: Cloud): AppState | null {
+  if (!c.group) return null;
+  const g = c.group;
+  return {
+    ...initialState(Date.now()),
+    lang: g.lang as LangCode,
+    person: { name: g.personName, address: g.address },
+    medicines: g.medicines,
+    consent: g.consent,
+    clockMs: Date.now(),
+    // A missed-dose alert means she was reminded and did not answer.
+    handled: c.alerts.filter((a) => a.kind === 'missed_dose' && a.slotId).map((a) => a.slotId!),
+    doses: c.doses.map((d) => ({ slotId: d.slotId, medicineId: d.medicineId, atMs: d.atMs, via: d.via })),
+    alerts: [...c.alerts].reverse().map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      ...(a.medicineId ? { medicineId: a.medicineId } : {}),
+      ...(a.slotId ? { slotId: a.slotId } : {}),
+      atMs: a.atMs,
+      acknowledged: a.acknowledgedAt !== null,
+      delivery: { inApp: 'delivered', push: 'not set up in this prototype' },
+    })),
+  };
+}
+
+// ---------------------------------------------------------------- phone
+
+let stopPhone: (() => void) | null = null;
+let ticker: ReturnType<typeof setInterval> | undefined;
+let unsubscribe: (() => void) | null = null;
+let sent = newSent();
+const inflight = new Set<string>();
+const tried = new Map<string, number>();
+
+export const pairPhone = (code: string) => attempt(async () => {
+  const r = await client.device.pair(code.replace(/\D/g, ''), 'Web phone');
+  store.put(TOKEN_KEY, r.deviceToken);
+  await connectPhone(true);
+});
+
+export function unpairPhone(): void {
+  store.put(TOKEN_KEY, null);
+  client.device.setToken(undefined);
+  stopPhoneLink();
+  set({ paired: null, phoneLive: 'off', waiting: 0 });
+}
+
+function stopPhoneLink() {
+  stopPhone?.();
+  stopPhone = null;
+  unsubscribe?.();
+  unsubscribe = null;
+  clearInterval(ticker);
+}
+
+/** Load the plan and start listening. `fresh`: just paired, so the demo's local history is dropped. */
+async function connectPhone(fresh: boolean): Promise<void> {
+  const token = store.get(TOKEN_KEY);
+  if (!token) return;
+  client.device.setToken(token);
+  stopPhoneLink();
+  try {
+    const plan = await client.device.plan();
+    sent = newSent();
+    update((s) => (fresh ? planToState(plan, Date.now()) : applyPlan({ ...s, clockMs: Math.max(s.clockMs, Date.now()) }, plan)));
+    set({ paired: plan.groupId });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) unpairPhone();
+    set({ error: e instanceof ApiError && e.status === 401 ? 'This phone was removed by the family. Pair again with a new code.' : errorText(e) });
+    return;
+  }
+  stopPhone = client.device.events({
+    onStatus: (phoneLive) => set({ phoneLive }),
+    onEvent: (e) => {
+      if (e.type === 'plan') void client.device.plan().then((p) => update((s) => applyPlan(s, p)));
+      if (e.type === 'remind') {
+        const r = remindNow(getState(), e.medicineId);
+        if (r) update(() => advance(r.state, 0));
+      }
+    },
+  });
+  // A paired phone runs on the real clock, so reminders come at the real times.
+  let last = Date.now();
+  ticker = setInterval(() => {
+    const now = Date.now();
+    update((s) => advance(s, (now - last) / 60_000));
+    last = now;
+  }, 15_000);
+  unsubscribe = subscribe(() => void flush());
+  void flush();
+}
+
+/** Send what the conversation recorded. Marked sent only when the server answers; a refusal (4xx) is not retried. */
+async function flush(): Promise<void> {
+  const u = unsent(getState(), sent);
+  const now = Date.now();
+  const due = (k: string) => !inflight.has(k) && now - (tried.get(k) ?? 0) > 5000;
+  const go = (k: string, mark: () => void, call: () => Promise<unknown>) => {
+    inflight.add(k);
+    tried.set(k, now);
+    call()
+      .then(mark, (e: unknown) => { if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) mark(); })
+      .finally(() => {
+        inflight.delete(k);
+        const w = unsent(getState(), sent);
+        set({ waiting: w.doses.length + w.alerts.length });
+      });
+  };
+  for (const d of u.doses) if (due(`d:${d.key}`)) go(`d:${d.key}`, () => sent.doses.add(d.key), () => client.device.postDose(d.body));
+  for (const a of u.alerts) if (due(`a:${a.key}`)) go(`a:${a.key}`, () => sent.alerts.add(a.key), () => client.device.postAlert(a.body));
+  set({ waiting: u.doses.length + u.alerts.length });
+}
+
+/** On page load: pick up a session and a pairing kept from last time. */
+export function startCloud(): void {
+  void refreshMe();
+  void connectPhone(false);
+}

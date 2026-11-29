@@ -17,7 +17,7 @@ The prototype supports **Telugu** (primary) and **English**. Every word Kaabil s
    | `ui` | Person-screen strings. Leave out any you do not have: they show in English until you add them |
    | `review` | `'draft'` until a native speaker has checked every line |
 3. Add it to `LANGUAGES` in `index.ts`. The `LangCode` type grows by itself.
-4. Run `npm test`. `languages.test.ts` fails with the name of anything missing or wrong: an empty message, a word that is both Yes and No, an emergency phrase the rules do not recognise, a missing 112 in the emergency message.
+4. Run `pnpm test`. `languages.test.ts` fails with the name of anything missing or wrong: an empty message, a word that is both Yes and No, an emergency phrase the rules do not recognise, a missing 112 in the emergency message.
 5. If the language was a phrase pack in `../packs.ts`, delete its row there.
 6. Try it on a real phone. Whether the phone can recognise and speak the language depends on its speech engine, not on our code.
 

@@ -62,7 +62,7 @@ window.addEventListener('storage', (e) => {
   }
 });
 
-function subscribe(l: () => void): () => void {
+export function subscribe(l: () => void): () => void {
   listeners.add(l);
   return () => listeners.delete(l);
 }

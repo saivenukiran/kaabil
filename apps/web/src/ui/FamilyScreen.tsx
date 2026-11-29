@@ -1,27 +1,63 @@
 import { useState } from 'react';
-import { acknowledge, type AlertKind, type AppState, atTimeOfDay, deleteAllData, fmtTime, isValidTime, type ParsedMedicine, parseMedicineLine, removeMedicine, saveMedicine, setConsent, setPerson, slotId } from '@kaabil/core';
+import { acknowledge, type AlertKind, type AppState, atTimeOfDay, fmtTime, isValidTime, jumpTo, type ParsedMedicine, parseMedicineLine, removeMedicine, saveMedicine, setPerson, slotId } from '@kaabil/core';
 import { update, useAppState } from '../store';
+import * as cloud from '../cloud';
+import { NEED_TEXT, useExtras } from '../extras';
+import { Btn } from './parts';
 
-const ALERT_TEXT: Record<AlertKind, string> = {
-  missed_dose: 'Missed dose: no answer after two reminders',
-  double_dose: 'Dose claimed again within 4 hours (not recorded)',
-  emergency: 'Emergency phrase or SOS pressed',
+const ALERT_TEXT: Record<AlertKind, { eyebrow: string; title: string }> = {
+  missed_dose: { eyebrow: 'Missed dose', title: 'No answer after two reminders' },
+  double_dose: { eyebrow: 'Double dose flagged', title: 'Claimed again, not logged' },
+  emergency: { eyebrow: 'Emergency', title: 'Emergency phrase or SOS' },
 };
 
-function slotStatus(state: AppState, medId: string, hhmm: string): string {
+type Slot = { word: string; tone: 'ok' | 'danger' | '' };
+
+function slotStatus(state: AppState, medId: string, hhmm: string): Slot {
   const id = slotId(medId, state.clockMs, hhmm);
   const dose = state.doses.find((d) => d.slotId === id);
-  if (dose) return `Taken at ${fmtTime(dose.atMs)} (${dose.via})`;
-  if (atTimeOfDay(state.clockMs, hhmm) > state.clockMs) return 'Upcoming';
+  if (dose) return { word: `Taken ${fmtTime(dose.atMs)} · ${dose.via}`, tone: 'ok' };
+  if (atTimeOfDay(state.clockMs, hhmm) > state.clockMs) return { word: 'Upcoming', tone: '' };
   if (state.session?.slotId === id) {
-    if (state.session.phase === 'escalated') return 'Missed, family alerted';
-    return `Reminding (${state.session.phase})`;
+    if (state.session.phase === 'escalated') return { word: 'Missed · family told', tone: 'danger' };
+    return { word: `Reminding · ${state.session.phase}`, tone: '' };
   }
-  return state.handled.includes(id) ? 'Reminded, no answer' : 'Due';
+  return state.handled.includes(id) ? { word: 'No answer', tone: 'danger' } : { word: 'Due', tone: '' };
 }
 
-function Setup() {
-  const state = useAppState();
+const DAY = 24 * 60 * 60 * 1000;
+const WEEKDAY = new Intl.DateTimeFormat('en-IN', { weekday: 'short' });
+
+/** The last 7 days for one medicine: ✓ taken, ✕ reminded with no dose, – nothing recorded. */
+function Week({ state }: { state: AppState }) {
+  const days = Array.from({ length: 7 }, (_, i) => state.clockMs - (6 - i) * DAY);
+  return (
+    <div className="card">
+      {state.medicines.map((m) => (
+        <div key={m.id} style={{ marginBottom: 8 }}>
+          <p className="lbl" style={{ marginBottom: 6 }}>{m.name} {m.strength}</p>
+          <div className="week">
+            <span />
+            {days.map((d, i) => <span key={d} className="h">{i === 6 ? 'Today' : WEEKDAY.format(d)}</span>)}
+            {m.times.map((t) => [
+              <span key={`${t}l`}>{t}</span>,
+              ...days.map((d) => {
+                const id = slotId(m.id, d, t);
+                const taken = state.doses.some((x) => x.slotId === id);
+                const missed = !taken && state.handled.includes(id) && state.session?.slotId !== id;
+                return <span key={`${t}${d}`} className={`d ${taken ? 't' : missed ? 'm' : 'n'}`} aria-label={taken ? 'Taken' : missed ? 'Missed' : 'Nothing recorded'}>{taken ? '✓' : missed ? '✕' : '–'}</span>;
+              }),
+            ])}
+          </div>
+        </div>
+      ))}
+      <p className="small muted">✓ Taken · ✕ Reminded, not taken · – Nothing recorded</p>
+    </div>
+  );
+}
+
+function Setup({ state }: { state: AppState }) {
+  const online = !!cloud.getCloud().group;
   const [line, setLine] = useState('');
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<ParsedMedicine | null>(null);
@@ -39,44 +75,37 @@ function Setup() {
   const timesValid = draft?.times.every(isValidTime) ?? false;
 
   return (
-    <div className="card">
-      <h3>Setup (family)</h3>
+    <div className="card" id="medicines">
+      <h3>Medicines and how Kaabil talks to her</h3>
       <div className="row">
-        <label>Name <input value={state.person.name} onChange={(e) => update((s) => setPerson(s, { name: e.target.value }))} /></label>
-        <label>Address <input value={state.person.address} lang={state.lang} onChange={(e) => update((s) => setPerson(s, { address: e.target.value }))} /></label>
+        <label>Name <input value={state.person.name} onChange={(e) => (online ? cloud.updateGroup({ personName: e.target.value }) : update((s) => setPerson(s, { name: e.target.value })))} /></label>
+        <label>How Kaabil addresses her <input value={state.person.address} lang={state.lang} onChange={(e) => (online ? cloud.updateGroup({ address: e.target.value }) : update((s) => setPerson(s, { address: e.target.value })))} /></label>
       </div>
-      <label htmlFor="med">Medicine, typed or dictated (for example “Metformin 500, 1-0-1”)</label>
-      <div className="row">
-        <input id="med" value={line} onChange={(e) => setLine(e.target.value)} placeholder="Metformin 500, 1-0-1" />
-        <button onClick={read}>Read it</button>
+      <label htmlFor="med">Type or dictate a medicine (for example “Metformin 500, 1-0-1”)</label>
+      <div className="typed">
+        <input id="med" value={line} onChange={(e) => setLine(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && read()} placeholder="Metformin 500, 1-0-1" />
+        <button type="button" onClick={read}>Read it</button>
       </div>
       {error && <p className="notice" role="alert">{error}</p>}
       {draft && (
         <div className="draft">
-          <p>
-            <strong>{draft.name} {draft.strength}</strong>: confirm the exact times.
-          </p>
-          <div className="row">
+          <p className="eyebrow">Kaabil understood</p>
+          <p className="title" style={{ fontSize: 22 }}>{draft.name} {draft.strength} · {draft.times.length} a day</p>
+          <p className="small muted">Confirm the exact times. Changes apply from the next dose.</p>
+          <div className="row" style={{ margin: '8px 0' }}>
             {draft.times.map((t, i) => (
-              <input
-                key={i}
-                type="time"
-                value={t}
-                onChange={(e) => setDraft({ ...draft, times: draft.times.map((x, j) => (j === i ? e.target.value : x)) })}
-              />
+              <input key={i} type="time" aria-label={`Dose ${i + 1} time`} value={t} style={{ flex: '1 1 120px' }}
+                onChange={(e) => setDraft({ ...draft, times: draft.times.map((x, j) => (j === i ? e.target.value : x)) })} />
             ))}
           </div>
-          <button disabled={!timesValid} onClick={() => { update((s) => saveMedicine(s, draft)); setDraft(null); setLine(''); }}>
-            Confirm and save
-          </button>
-          <p className="muted">Changes apply from the next dose.</p>
+          <Btn tone="ink" label="Confirm and save" disabled={!timesValid} onClick={() => { if (online) void cloud.addMedicine(draft); else update((s) => saveMedicine(s, draft)); setDraft(null); setLine(''); }} />
         </div>
       )}
-      <ul className="plain">
+      <ul className="plain" style={{ marginTop: 8 }}>
         {state.medicines.map((m) => (
-          <li key={m.id}>
-            {m.name} {m.strength}: {m.times.join(', ')}{' '}
-            <button className="link-button" onClick={() => update((s) => removeMedicine(s, m.id))}>Remove</button>
+          <li key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span><b>{m.name} {m.strength}</b><br /><span className="small muted">{m.times.join(' · ')}</span></span>
+            <button type="button" className="mini danger" onClick={() => (online ? void cloud.removeMedicine(m.id) : update((s) => removeMedicine(s, m.id)))}>Remove</button>
           </li>
         ))}
         {state.medicines.length === 0 && <li className="muted">No medicines yet.</li>}
@@ -85,68 +114,105 @@ function Setup() {
   );
 }
 
-export function FamilyScreen() {
-  const state = useAppState();
-  const openAlerts = state.alerts.filter((a) => !a.acknowledged).length;
+export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount }: { openPerson?: () => void; openSettings?: () => void; openVoice?: () => void; openAccount?: () => void }) {
+  const local = useAppState();
+  const link = cloud.useCloud();
+  const view = cloud.familyView(link);
+  const state = view ?? local;
+  const ack = (id: string) => (view ? void cloud.acknowledgeAlert(id) : update((s) => acknowledge(s, id)));
+  const extras = useExtras();
+  const name = state.person.name || 'Amma';
+  const slots = state.medicines.flatMap((m) => m.times.map((t) => ({ m, t, s: slotStatus(state, m.id, t) })));
+  const answered = slots.filter((x) => x.s.tone === 'ok').length;
+  const due = slots.filter((x) => atTimeOfDay(state.clockMs, x.t) <= state.clockMs).length;
+  const openAlerts = state.alerts.filter((a) => !a.acknowledged);
+  const next = slots.find((x) => atTimeOfDay(state.clockMs, x.t) > state.clockMs);
+
   return (
     <section className="family" aria-label="Family dashboard">
-      <div className="card">
-        <h3>Today for {state.person.name || 'the person'}</h3>
-        <table>
-          <thead><tr><th>Medicine</th><th>Time</th><th>Status</th></tr></thead>
-          <tbody>
-            {state.medicines.flatMap((m) =>
-              m.times.map((t) => (
-                <tr key={`${m.id}${t}`}>
-                  <td>{m.name} {m.strength}</td>
-                  <td>{t}</td>
-                  <td>{slotStatus(state, m.id, t)}</td>
-                </tr>
-              )),
-            )}
-          </tbody>
-        </table>
+      <div className="dash-head">
+        <div style={{ flex: 1 }}>
+          <p className="eyebrow">{name} · today</p>
+          <h2 className="title">{name}'s day</h2>
+        </div>
+        {openSettings && <button type="button" className="mini" onClick={openSettings}>Settings</button>}
+      </div>
+      <p className={`small ${view ? 'ok' : 'muted'}`} style={{ margin: '0 0 12px' }} role="status">
+        {view
+          ? `Live from the server · ${link.live === 'open' ? 'connected' : link.live} · ${link.group!.devices.length} phone(s) paired`
+          : 'Demo data on this browser only.'}{' '}
+        {openAccount && <button type="button" className="link-button" onClick={openAccount}>{view ? 'Account' : 'Sign in to see her real day'}</button>}
+      </p>
+      {link.error && <p className="notice" role="alert">{link.error}</p>}
+
+      <div className="stats">
+        <div className="stat"><span>Today</span><b>{answered} of {slots.length}</b><span>{due > answered ? `${due - answered} not answered` : 'answered'}</span></div>
+        <div className="stat"><span>Next</span><b>{next ? next.t : '—'}</b><span>{next ? next.m.name : 'none left today'}</span></div>
+        <div className={`stat ${openAlerts.length ? 'alert' : ''}`}><span>Alerts</span><b>{openAlerts.length ? `${openAlerts.length} new` : 'None'}</b><span>{openAlerts[0] ? ALERT_TEXT[openAlerts[0].kind].eyebrow.toLowerCase() : 'all seen'}</span></div>
       </div>
 
-      <div className="card">
-        <h3>Alerts {openAlerts > 0 && <span className="badge">{openAlerts} new</span>}</h3>
-        {state.alerts.length === 0 && <p className="muted">No alerts.</p>}
-        <ul className="plain">
+      <div className="family-grid">
+        <div>
+          <div className="section-head"><p className="lbl">Doses today</p></div>
+          {slots.length === 0 && <div className="card muted">No doses scheduled today. Add a medicine below.</div>}
+          {slots.map(({ m, t, s }) => (
+            <div key={`${m.id}${t}`} className="dose-row">
+              <span><b>{m.name} {m.strength}</b><span className="small muted">{t}</span></span>
+              <span className={`chip ${s.tone}`}>{s.word}</span>
+            </div>
+          ))}
+          {slots.length > 0 && answered === slots.length && <p className="small ok" style={{ margin: '4px 0 8px' }}>All of today's doses are answered.</p>}
+
+          <div className="section-head">
+            <p className="lbl">Alerts {openAlerts.length > 0 && <span className="badge">{openAlerts.length} new</span>}</p>
+            {openAlerts.length > 1 && <button type="button" className="mini" onClick={() => openAlerts.forEach((a) => ack(a.id))}>Acknowledge all</button>}
+          </div>
+          {state.alerts.length === 0 && <div className="card muted">No alerts.</div>}
           {[...state.alerts].reverse().map((a) => (
-            <li key={a.id} className={a.acknowledged ? 'done' : 'new'}>
-              <strong>{fmtTime(a.atMs)}</strong> {ALERT_TEXT[a.kind]}
-              <div className="muted">In-app: {a.delivery.inApp}. Push: {a.delivery.push}.</div>
-              {!a.acknowledged && <button onClick={() => update((s) => acknowledge(s, a.id))}>Acknowledge</button>}
-            </li>
+            <div key={a.id} className={`alert-item ${a.acknowledged ? 'done' : ''}`}>
+              <p className="eyebrow">{ALERT_TEXT[a.kind].eyebrow} · {fmtTime(a.atMs)}{a.acknowledged ? ' · acknowledged' : ''}</p>
+              <b>{ALERT_TEXT[a.kind].title}</b>
+              <p className="small muted">In-app: {a.delivery.inApp} · Push: {a.delivery.push}</p>
+              {!a.acknowledged && <div style={{ marginTop: 8 }}><button type="button" className="mini" onClick={() => ack(a.id)}>Acknowledge</button></div>}
+            </div>
           ))}
-        </ul>
-      </div>
 
-      <div className="card">
-        <h3>Messages</h3>
-        <ul className="plain transcripts">
-          {state.transcripts.slice(-12).map((t, i) => (
-            <li key={i}><span className="muted">{fmtTime(t.atMs)} {t.who === 'person' ? state.person.name || 'Person' : 'Kaabil'}:</span> {t.text}</li>
-          ))}
-          {state.transcripts.length === 0 && <li className="muted">Nothing yet. Transcripts are text only; audio is never stored.</li>}
-        </ul>
-      </div>
+          <div className="section-head"><p className="lbl">Today, what happened</p></div>
+          <div className="card">
+            {state.transcripts.slice(-10).map((t, i) => (
+              <div key={i} className="event"><b>{fmtTime(t.atMs)}</b><span><span className="muted">{t.who === 'person' ? name : 'Kaabil'}:</span> {t.text}</span></div>
+            ))}
+            {state.transcripts.length === 0 && <p className="muted small">{view ? 'What she says stays on her phone. Doses and alerts come here.' : 'Nothing yet. Text only; audio is never stored.'}</p>}
+          </div>
+        </div>
 
-      <Setup />
+        <div>
+          <div className="section-head"><p className="lbl">Last 7 days</p></div>
+          {state.medicines.length > 0 ? <Week state={state} /> : <div className="card muted">No medicines yet.</div>}
 
-      <div className="card">
-        <h3>Consent and privacy</h3>
-        <label className="check">
-          <input type="checkbox" checked={state.consent.missedDose} onChange={(e) => update((s) => setConsent(s, { missedDose: e.target.checked }))} />
-          Alert family automatically after a missed dose
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={state.consent.emergency} onChange={(e) => update((s) => setConsent(s, { emergency: e.target.checked }))} />
-          Alert family automatically on an emergency phrase or SOS
-        </label>
-        <button className="danger" onClick={() => { if (window.confirm('Delete all data in this browser?')) update(deleteAllData); }}>
-          Delete my data
-        </button>
+          <div className="section-head">
+            <p className="lbl">{name}'s screen is set for</p>
+            {openSettings && <button type="button" className="mini" onClick={openSettings}>Change</button>}
+          </div>
+          <div className="card">
+            <div className="you-can-say" style={{ marginTop: 0 }}>
+              {extras.needs.length === 0 && <span className="muted small">Nothing ticked: the standard screen.</span>}
+              {extras.needs.map((n) => <span key={n} className="chip">{NEED_TEXT[n].title}</span>)}
+            </div>
+          </div>
+
+          <div className="section-head"><p className="lbl">Do next</p></div>
+          <div className="tiles">
+            {view
+              ? link.group!.devices.length > 0 && <button type="button" className="tile" onClick={() => void cloud.remindHerNow()}><b>Test a reminder</b><span>Her phone reminds her now</span></button>
+              : next && <button type="button" className="tile" onClick={() => { update((s) => jumpTo(s, next.t)); openPerson?.(); }}><b>Test a reminder</b><span>Jump to {next.t} and see her screen</span></button>}
+            {openSettings && <button type="button" className="tile" onClick={openSettings}><b>Emergency card</b><span>{extras.card.bloodGroup ? 'Filled in' : 'Blood group missing'}</span></button>}
+            {openVoice && <button type="button" className="tile" onClick={openVoice}><b>Voice check</b><span>Hear what she hears</span></button>}
+            <a className="tile" href="#medicines" style={{ color: 'inherit', textDecoration: 'none' }}><b>+ Add a medicine</b><span>Type it the way the doctor wrote it</span></a>
+          </div>
+
+          <div style={{ marginTop: 16 }}><Setup state={state} /></div>
+        </div>
       </div>
     </section>
   );

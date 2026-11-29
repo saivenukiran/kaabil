@@ -1,6 +1,6 @@
 # API reference
 
-> **Generated** from `packages/contract/src/routes.ts` and the schemas in `packages/contract/src/schemas.ts` by `scripts/gen-api-docs.mjs`. Do not edit by hand; run `npx tsx scripts/gen-api-docs.mjs`. Tests check that this list is exactly the server's endpoints. The same content as OpenAPI 3.1 is in [`openapi.json`](openapi.json).
+> **Generated** from `packages/contract/src/routes.ts` and the schemas in `packages/contract/src/schemas.ts` by `scripts/gen-api-docs.mjs`. Do not edit by hand; run `pnpm exec tsx scripts/gen-api-docs.mjs`. Tests check that this list is exactly the server's endpoints. The same content as OpenAPI 3.1 is in [`openapi.json`](openapi.json).
 
 Start with the [guide](README.md) for conventions (errors, sign-in, live events) and a worked example. The `curl` examples assume `BASE` is the address (for example `http://localhost:8080`), `cookies.txt` is a cookie jar from signing in, and `DEVICE_TOKEN` is the token from pairing.
 

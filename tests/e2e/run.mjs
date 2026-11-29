@@ -1,8 +1,8 @@
 // Runs the end-to-end scripts against a running copy of the app with TestSutra.
 //
 //   docker compose up -d --build
-//   npm run e2e                          # http://localhost:8080
-//   npm run e2e -- http://localhost:8080 # another address
+//   pnpm e2e                          # http://localhost:8080
+//   pnpm e2e -- http://localhost:8080 # another address
 //
 // KAABIL_E2E_ATTACH=<DevTools address> drives a browser that is already running (for example one started with a fake microphone) and runs only the
 // scripts that need a microphone; without it those are skipped and the rest run in fresh browsers.
