@@ -28,7 +28,8 @@ If the canvas and the code disagree, the code is the truth: fix the frame or ope
 
 ```bash
 pnpm install          # also installs the pre-push guard (core.hooksPath)
-pnpm dev              # web app on Vite
+pnpm dev              # web app on Vite; /api is proxied to localhost:8080
+pnpm --filter @kaabil/api dev:lite   # the API on :8080 without Docker (in-process Postgres, dev only)
 pnpm typecheck        # all packages
 pnpm test             # Vitest in core, contract, voice, edge, api
 pnpm build            # production builds
@@ -36,7 +37,9 @@ pnpm check            # everything the pre-push guard runs, by hand
 docker compose up --build   # full stack on http://localhost:8080
 ```
 
-Flutter app: `cd apps/mobile && flutter analyze && flutter test && flutter run`.
+Flutter app: `cd apps/mobile && flutter analyze && flutter test && flutter run`. To connect it to the API, set Settings → Server address to your computer's address on the same Wi-Fi (for example `http://192.168.1.10:8080`), then pair with a code made by a signed-in family member.
+
+Web and Flutter talk to the API the same way: a family member signs in (cookie session), and the person's phone pairs with a one-time code (device token). The dose conversation runs on the phone; the server keeps the plan, doses and alerts. Without either link both apps work as local demos.
 
 Run the toolchain from the OS your `node_modules` was installed on. On Windows with WSL, run pnpm from Windows (Git Bash or `cmd`), never from the WSL shell: pnpm on Linux writes symlinks Windows Node cannot read.
 
