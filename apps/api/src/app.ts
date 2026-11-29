@@ -1,5 +1,6 @@
 /** Builds the Hono application from its dependencies, so tests can run the whole thing against an in-process database. */
 import { Hono, type Context } from 'hono';
+import { sql } from 'drizzle-orm';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import type { Logger } from 'pino';
@@ -12,6 +13,22 @@ import { voiceRoutes } from './routes/voice';
 import type { Deps } from './types';
 
 export const VERSION = '0.1.0';
+
+/** How long the health check waits for the database before it says the database is not answering. */
+export const HEALTH_DB_TIMEOUT_MS = 2_000;
+
+/** True when the database answers a trivial question in time. */
+export async function databaseAnswers(d: Deps, ms = HEALTH_DB_TIMEOUT_MS): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([d.db.execute(sql`select 1`), new Promise((_, no) => (timer = setTimeout(() => no(new Error('timed out')), ms)))]);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function createApp(d: Deps) {
   const app = new Hono<{ Variables: { log: Logger } }>();
@@ -50,7 +67,8 @@ export function createApp(d: Deps) {
     if (!c.res.headers.has('cache-control')) c.header('Cache-Control', 'no-store');
   });
 
-  app.get('/api/health', (c) => c.json({ ok: true as const, version: VERSION }));
+  // Says "up" only when the database answers too: an API that cannot reach its database is not up. The container health check uses this.
+  app.get('/api/health', async (c) => ((await databaseAnswers(d)) ? c.json({ ok: true as const, version: VERSION }) : c.json(body('db_unavailable', 'The database is not answering'), 503)));
   // Better Auth owns everything under /api/auth.
   app.on(['GET', 'POST'], '/api/auth/*', (c) => d.auth.handler(c.req.raw));
   app.route('/api/care', careRoutes(d));
