@@ -52,6 +52,14 @@ describe('engine details', () => {
     expect(s.doses).toHaveLength(1);
   });
 
+  it('never reminds a dose already taken, even after "remind now" clears its mark', () => {
+    let s = press(press(at8(), 'yes'), 'yes');
+    expect(s.doses).toHaveLength(1);
+    const slot = s.doses[0]!.slotId;
+    s = advance({ ...s, session: null, handled: s.handled.filter((h) => h !== slot) }, 1);
+    expect(s.session).toBeNull();
+  });
+
   it('starts the evening dose after the morning one is finished', () => {
     let s = hear(hear(at8(), 'వేసుకున్నాను'), 'అవును');
     s = advance(s, 13 * 60 + 5); // 21:05
