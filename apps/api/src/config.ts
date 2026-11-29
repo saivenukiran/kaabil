@@ -40,8 +40,42 @@ function need(v: string | undefined, name: string): string {
   return v;
 }
 
+/**
+ * A number from the environment. `Number('abc')` is NaN, and a NaN interval fires every millisecond, so a
+ * typo in a setting must stop the server at start with a clear message, not run it in a broken state.
+ */
+export function readNumber(env: Env, name: string, fallback: number, min: number, max: number): number {
+  const raw = env[name];
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${name} must be a whole number from ${min} to ${max}, not "${raw.slice(0, 40)}"`);
+  return n;
+}
+
+/** An origin is scheme, host and optional port, for example https://kaabil.example. A typo here does not fail loudly later: every sign-in just gets refused. */
+export function readOrigin(name: string, value: string): string {
+  let u: URL;
+  try {
+    u = new URL(value);
+  } catch {
+    throw new Error(`${name} must be a web address such as https://kaabil.example, not "${value.slice(0, 60)}"`);
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error(`${name} must start with http:// or https://, not "${value.slice(0, 60)}"`);
+  return value;
+}
+
+/** A wrong time zone would make the missed-dose check fail every minute, quietly. */
+export function readTimeZone(value: string): string {
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: value });
+  } catch {
+    throw new Error(`KAABIL_TZ is not a time zone: "${value.slice(0, 60)}" (use a name such as Asia/Kolkata)`);
+  }
+  return value;
+}
+
 export function loadConfig(env: Env = process.env, read?: (p: string) => string): Config {
-  const baseUrl = (env.BASE_URL ?? 'http://localhost:8080').replace(/\/$/, '');
+  const baseUrl = readOrigin('BASE_URL', (env.BASE_URL ?? 'http://localhost:8080').replace(/\/$/, ''));
   const dbPassword = readSecret(env, 'DB_PASSWORD', read);
   const databaseUrl =
     env.DATABASE_URL ??
@@ -49,18 +83,19 @@ export function loadConfig(env: Env = process.env, read?: (p: string) => string)
   const turnToken = readSecret(env, 'CF_TURN_API_TOKEN', read);
   const turn = env.CF_TURN_KEY_ID && turnToken ? { keyId: env.CF_TURN_KEY_ID, apiToken: turnToken } : undefined;
   return {
-    port: Number(env.PORT ?? 3000),
+    port: readNumber(env, 'PORT', 3000, 1, 65535),
     baseUrl,
     trustedOrigins: (env.TRUSTED_ORIGINS ?? '')
       .split(',')
       .map((s) => s.trim().replace(/\/$/, ''))
-      .filter(Boolean),
+      .filter(Boolean)
+      .map((s) => readOrigin('TRUSTED_ORIGINS', s)),
     databaseUrl,
     authSecret: need(readSecret(env, 'AUTH_SECRET', read), 'AUTH_SECRET'),
     devConsole: env.KAABIL_DEV_CONSOLE === '1',
-    timeZone: env.KAABIL_TZ ?? 'Asia/Kolkata',
-    missedAfterMs: Number(env.MISSED_AFTER_MS ?? 22 * 60_000),
-    sweepEveryMs: Number(env.SWEEP_EVERY_MS ?? 60_000),
+    timeZone: readTimeZone(env.KAABIL_TZ ?? 'Asia/Kolkata'),
+    missedAfterMs: readNumber(env, 'MISSED_AFTER_MS', 22 * 60_000, 1_000, 24 * 60 * 60_000),
+    sweepEveryMs: readNumber(env, 'SWEEP_EVERY_MS', 60_000, 1_000, 60 * 60_000),
     logLevel: env.LOG_LEVEL ?? 'info',
     ...(turn ? { turn } : {}),
   };
