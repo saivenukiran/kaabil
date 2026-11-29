@@ -72,7 +72,9 @@ const OK = z.object({ ok: z.literal(true) }).strict();
 
 export const ROUTES: RouteDoc[] = [
   // ---- system
-  { method: 'GET', path: '/api/health', area: 'system', auth: 'none', summary: 'Is the backend up?', response: { schema: HealthSchema }, status: 200 },
+  { method: 'GET', path: '/api/health', area: 'system', auth: 'none', summary: 'Is the backend up?',
+    description: 'Answers 200 only when the database answers too (it asks it a trivial question, waiting at most 2 seconds). The container health check uses it.',
+    response: { schema: HealthSchema }, status: 200, errors: [{ status: 503, when: 'The database is not answering (code `db_unavailable`)' }] },
 
   // ---- family: the account's view
   {

@@ -47,6 +47,7 @@
           "system"
         ],
         "summary": "Is the backend up?",
+        "description": "Answers 200 only when the database answers too (it asks it a trivial question, waiting at most 2 seconds). The container health check uses it.",
         "operationId": "getApiHealth",
         "parameters": [],
         "responses": {
@@ -70,6 +71,16 @@
                     "version"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is not answering (code `db_unavailable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }

@@ -62,12 +62,20 @@ Family sign-in is [Better Auth](https://better-auth.com), mounted under `/api/au
 
 Who may call it: anyone.
 
+Answers 200 only when the database answers too (it asks it a trivial question, waiting at most 2 seconds). The container health check uses it.
+
 Success: **200**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `ok` | true | yes |  |
 | `version` | string | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 503 | The database is not answering (code `db_unavailable`) |
 
 With curl
 
