@@ -6,6 +6,7 @@
 class Lang {
   const Lang({
     required this.code,
+    required this.locale,
     required this.name,
     required this.nativeName,
     required this.draft,
@@ -27,6 +28,9 @@ class Lang {
   });
 
   final String code, name, nativeName;
+
+  /// For the phone's speech engines, for example te-IN.
+  final String locale;
   final bool draft;
 
   /// State words, button words and the first word of each phrase list the rules match.
@@ -46,6 +50,7 @@ class Lang {
 const languages = <Lang>[
   Lang(
     code: 'te',
+    locale: 'te-IN',
     name: 'Telugu',
     nativeName: 'తెలుగు',
     draft: true,
@@ -80,6 +85,7 @@ const languages = <Lang>[
   ),
   Lang(
     code: 'en',
+    locale: 'en-IN',
     name: 'English',
     nativeName: 'English',
     draft: false,
@@ -114,6 +120,7 @@ const languages = <Lang>[
   ),
   Lang(
     code: 'hi',
+    locale: 'hi-IN',
     name: 'Hindi',
     nativeName: 'हिन्दी',
     draft: true,
@@ -148,6 +155,7 @@ const languages = <Lang>[
   ),
   Lang(
     code: 'ml',
+    locale: 'ml-IN',
     name: 'Malayalam',
     nativeName: 'മലയാളം',
     draft: true,
@@ -182,6 +190,7 @@ const languages = <Lang>[
   ),
   Lang(
     code: 'ta',
+    locale: 'ta-IN',
     name: 'Tamil',
     nativeName: 'தமிழ்',
     draft: true,
@@ -216,6 +225,7 @@ const languages = <Lang>[
   ),
   Lang(
     code: 'kn',
+    locale: 'kn-IN',
     name: 'Kannada',
     nativeName: 'ಕನ್ನಡ',
     draft: true,
@@ -250,6 +260,7 @@ const languages = <Lang>[
   ),
   Lang(
     code: 'bn',
+    locale: 'bn-IN',
     name: 'Bengali',
     nativeName: 'বাংলা',
     draft: true,
@@ -283,3 +294,16 @@ const languages = <Lang>[
     },
   ),
 ];
+
+/// Every language's word lists, merged and normalized (packages/core/src/voice/words.ts).
+const wordLists = <String, List<String>>{
+  'yes': ['అవును', 'ఔను', 'అవునండి', 'సరే', 'సరేనండి', 'అలాగే', 'yes', 'yeah', 'yep', 'ok', 'okay', 'हाँ', 'हां', 'അതെ', 'ശരി', 'ஆம்', 'ஆமாம்', 'ಹೌದು', 'হ্যাঁ', 'হ্যা'],
+  'no': ['కాదు', 'కాదండి', 'వద్దు', 'వద్దండి', 'నో', 'no', 'nope', 'not', 'never', 'dont', 'नहीं', 'नही', 'मत', 'ഇല്ല', 'വേണ്ട', 'இல்லை', 'வேண்டாம்', 'ಇಲ್ಲ', 'ಬೇಡ', 'না', 'নয়', 'নেই'],
+  'noSuffix': ['లేదు', 'లేను', 'లేవు', 'లేరు', 'లేదండి', 'ഇല്ല', 'வில்லை', 'ಲಿಲ್ಲ', 'নি'],
+  'claim': ['వేసుకున్నాను', 'వేసుకున్నా', 'వేసుకొన్నాను', 'వేసుకొన్నా', 'తీసుకున్నాను', 'తీసుకున్నా', 'తీసుకొన్నాను', 'తీసుకొన్నా', 'వేసుకున్నానండి', 'తీసుకున్నానండి', 'taken', 'took', 'swallowed', 'ली', 'लिया', 'കഴിച്ചു', 'കഴിച്ചുവെന്ന്', 'எடுத்தேன்', 'எடுத்துவிட்டேன்', 'ತೆಗೆದುಕೊಂಡೆ', 'ತೆಗೆದುಕೊಂಡಿದ್ದೇನೆ', 'খেয়েছি', 'খেয়েছি'],
+  'later': ['ఇంకా', 'తర్వాత', 'తరువాత', 'later', 'yet', 'बाद', 'अभी', 'പിന്നീട്', 'ഇതുവരെ', 'பிறகு', 'இன்னும்', 'ನಂತರ', 'ಇನ್ನೂ', 'পরে', 'এখনও'],
+  'stop': ['ఆపు', 'ఆపండి', 'stop', 'रुको', 'നിർത്തൂ', 'நிறுத்து', 'ನಿಲ್ಲಿಸು', 'থামো'],
+  'help': ['సహాయం', 'help', 'मदद', 'സഹായം', 'உதவி', 'ಸಹಾಯ', 'সাহায্য'],
+  'repeat': ['మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి', 'repeat', 'say again', 'फिर से कहो', 'വീണ്ടും പറയൂ', 'மீண்டும் சொல்லுங்கள்', 'ಮತ್ತೆ ಹೇಳಿ', 'আবার বলুন'],
+  'emergency': ['ఛాతీ నొప్పి', 'ఛాతీలో నొప్పి', 'ఛాతి నొప్పి', 'ఛాతిలో నొప్పి', 'చాతీ నొప్పి', 'చాతీలో నొప్పి', 'చాతి నొప్పి', 'చాతిలో నొప్పి', 'పడిపోయ', 'chest pain', 'i fell', 'fell down', 'breathe', 'सीने में दर्द', 'मैं गिर गया', 'നെഞ്ചുവേദന', 'ഞാൻ വീണു', 'நெஞ்சு வலி', 'கீழே விழுந்தேன்', 'ಎದೆ ನೋವು', 'ನಾನು ಬಿದ್ದೆ', 'বুকে ব্যথা', 'আমি পড়ে গেছি'],
+};

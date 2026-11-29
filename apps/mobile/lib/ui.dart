@@ -284,7 +284,9 @@ class KChip extends StatelessWidget {
 // ---------- Field ----------
 
 class Field extends StatelessWidget {
-  const Field({super.key, required this.name, required this.hint, this.value, this.controller});
+  const Field({super.key, required this.name, required this.hint, this.value, this.controller, this.obscure = false, this.keyboard});
+  final bool obscure;
+  final TextInputType? keyboard;
   final String name;
   final String hint;
   final String? value;
@@ -302,6 +304,9 @@ class Field extends StatelessWidget {
         if (controller != null)
           TextField(
             controller: controller,
+            obscureText: obscure,
+            keyboardType: keyboard,
+            autocorrect: !obscure,
             style: v,
             cursorColor: K.ink,
             decoration: const InputDecoration(isDense: true, border: InputBorder.none, contentPadding: EdgeInsets.only(top: 2)),

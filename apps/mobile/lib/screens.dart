@@ -630,6 +630,7 @@ class M02 extends StatelessWidget {
         gap(16),
         if (app.need('remembering') && app.doses.isNotEmpty) ...[todaySlots(), gap(12)],
         saidCard(),
+        voiceRow(),
         if (!app.need('speaking')) ...[
           gap(16),
           Text('YOU CAN SAY', style: label(color: K.mutedDark).copyWith(fontSize: 13)),
@@ -638,7 +639,7 @@ class M02 extends StatelessWidget {
             for (final w in [app.lang.claim, app.lang.later, app.lang.repeat]) KChip(w, onTap: () => app.hear(w)),
           ]),
           gap(6),
-          Text('Speech is not connected yet: tap what you would say.', style: body(13, color: K.mutedDark)),
+          Text(app.canListen ? 'Say it, or tap it.' : 'Tap what you would say.', style: body(13, color: K.mutedDark)),
         ],
       ],
       bottom: [
@@ -700,6 +701,8 @@ class M03 extends StatelessWidget {
         if (app.need('remembering')) ...[todaySlots(), gap(12)],
         KCard(eyebrow: 'YOU SAID', title: app.heard, text: '1 tablet · ${d.time}', tone: _contrast ? CardTone.dark : CardTone.accent),
         gap(16),
+        voiceRow(),
+        gap(8),
         Text('Nothing is saved until you say ${app.lang.yes}. A Yes on its own, or a Yes and a No together, does not count.',
             style: body(15, color: muted)),
       ],
@@ -717,6 +720,16 @@ class M03 extends StatelessWidget {
     );
   }
 }
+
+/// What the voice is doing when it cannot do its part (no voice installed, not heard, no microphone),
+/// and a Speak button to listen again. Empty when all is well.
+Widget voiceRow() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (app.voiceNote.isNotEmpty) ...[gap(8), Text(app.voiceNote, style: body(15, weight: FontWeight.w600, color: _contrast ? K.white : K.ink))],
+      if (app.canListen && app.voiceNote != 'Listening…') ...[
+        gap(8),
+        Btn('Speak', sub: 'Kaabil listens again', tone: Tone.outline, height: 56, size: 20, onTap: app.listenNow),
+      ],
+    ]);
 
 /// A family number written out in full, so a helper can dial it; tapping opens the dialler.
 Widget contactTile(Contact c, {bool big = false}) => Semantics(
@@ -902,6 +915,7 @@ class M04 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     watch(context);
+    if (app.group != null) return const ServerDay();
     final taken = app.doses.where((d) => d.state == DoseState.taken).length;
     final next = app.due;
     return Screen(
@@ -1009,6 +1023,8 @@ class M07 extends StatelessWidget {
           gap(10),
           title('Settings and data', size: 32),
           gap(16),
+          const Connect(),
+          gap(16),
           Text("WHAT IS HARD FOR ${app.name.text.toUpperCase()}", style: label()),
           Text('Her screen changes at once. She is never asked to pick a mode.', style: body(14, color: K.muted)),
           gap(8),
@@ -1096,16 +1112,16 @@ class M08 extends StatelessWidget {
         const Tag('ROADMAP'),
         gap(8),
         title('What works', size: 32),
-        Text('The screens work; the voice and the server are not connected in this app yet.',
+        Text("Speech uses the phone's own voice and recogniser. The server link needs a pairing code or a family sign-in (Settings).",
             style: body(15, color: K.muted)),
         gap(8),
         const StatusRow('Setup, medicine, photo colour'),
         const StatusRow('Yes/No confirm before saving'),
         const StatusRow('Double dose refused'),
         const StatusRow('SOS and 112'),
-        const StatusRow('Speech in and out', status: 'Not yet', state: RowState.placeholder),
+        const StatusRow("Speech in and out (the phone's engines)"),
         const StatusRow('Camera for the photo', status: 'Not yet', state: RowState.placeholder),
-        const StatusRow('Sync with the family app', status: 'Not yet', state: RowState.placeholder),
+        const StatusRow('Sync with the family (server)'),
         const StatusRow('Pill check', status: 'Placeholder', state: RowState.placeholder),
         const StatusRow('Cloud speech, vision', status: 'Key not set', state: RowState.key),
         const StatusRow('9 more languages', status: 'Data only', state: RowState.data),
@@ -1179,5 +1195,125 @@ class LanguagePicker extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Settings: connect this phone to the Kaabil server, as her phone (pairing code) or as family (sign-in).
+class Connect extends StatelessWidget {
+  const Connect({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    watch(context);
+    Future<void> go(Future<bool> Function() f, String ok) async {
+      if (await f() && context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok)));
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('SERVER', style: label()),
+      gap(8),
+      Field(name: 'SERVER ADDRESS', hint: "Your computer's address on this Wi-Fi, port 8080", controller: app.server, keyboard: TextInputType.url),
+      if (app.linkError.isNotEmpty) ...[gap(8), KCard(eyebrow: 'NOT CONNECTED', title: 'Could not do that', text: app.linkError, tone: CardTone.danger)],
+      gap(12),
+      Text("THIS IS ${app.name.text.toUpperCase()}'S PHONE", style: label()),
+      gap(4),
+      Text(app.link, style: body(14, color: app.paired ? K.ok : K.muted)),
+      gap(8),
+      if (app.paired)
+        Btn('Unpair this phone', tone: Tone.outline, height: 56, size: 20, onTap: app.unpair)
+      else ...[
+        Field(name: 'PAIRING CODE', hint: 'A family member makes it in Kaabil on their phone or the web', controller: app.pairCode, keyboard: TextInputType.number),
+        gap(8),
+        Btn('Pair', sub: 'Her medicines come from the server', tone: Tone.ink, onTap: () => go(app.pair, 'Paired. The plan came from the server.')),
+      ],
+      gap(16),
+      Text('FAMILY MEMBER', style: label()),
+      gap(8),
+      if (app.group != null) ...[
+        Text('Signed in. The Family tab shows ${app.group!['personName']}\'s day from the server.', style: body(14, color: K.ok)),
+        TextButton(onPressed: app.signOut, child: Text('Sign out', style: body(15, weight: FontWeight.w700).copyWith(decoration: TextDecoration.underline))),
+      ] else ...[
+        Field(name: 'EMAIL', hint: '', controller: app.email, keyboard: TextInputType.emailAddress),
+        gap(8),
+        Field(name: 'PASSWORD', hint: 'At least 10 characters', controller: app.password, obscure: true),
+        gap(8),
+        Btn('Sign in', sub: 'See her day, live', tone: Tone.outline, onTap: () => go(app.signIn, 'Signed in.')),
+      ],
+    ]);
+  }
+}
+
+const _alertText = {
+  'missed_dose': ('MISSED DOSE', 'No answer after two reminders'),
+  'double_dose': ('DOUBLE DOSE FLAGGED', 'Claimed again, not logged'),
+  'emergency': ('EMERGENCY', 'Emergency phrase or SOS'),
+};
+
+/// The Family tab when signed in: her day as the server has it, updated live.
+class ServerDay extends StatelessWidget {
+  const ServerDay({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    watch(context);
+    final g = app.group!;
+    final slots = [
+      for (final m in g['medicines'] as List)
+        for (final t in m['times'] as List)
+          (med: '${m['name']} ${m['strength']}'.trim(), time: t as String, dose: app.famDoses.cast<Map>().where((d) => d['slotId'] == slotFor(m['id'] as String, t)).firstOrNull),
+    ]..sort((a, b) => a.time.compareTo(b.time));
+    final open = app.famAlerts.cast<Map>().where((a) => a['acknowledgedAt'] == null).toList();
+    final taken = slots.where((s) => s.dose != null).length;
+    final devices = (g['devices'] as List).length;
+    return Screen(content: [
+      Row(children: [Tag('${(g['personName'] as String).toUpperCase()} · TODAY'), const Spacer(), KChip('Live', color: K.ok)]),
+      gap(10),
+      title("${g['personName']}'s day", size: 34),
+      Text('From the server · $devices phone${devices == 1 ? '' : 's'} paired', style: body(14, color: K.muted)),
+      gap(12),
+      Row(children: [
+        stat('Today', '$taken of ${slots.length}', 'answered'),
+        const SizedBox(width: 8),
+        stat('Alerts', open.isEmpty ? 'None' : '${open.length} new', open.isEmpty ? 'all seen' : _alertText[open.first['kind']]!.$1.toLowerCase(), alert: open.isNotEmpty),
+      ]),
+      gap(18),
+      Text('DOSES', style: label()),
+      gap(8),
+      if (slots.isEmpty) Text('No medicines yet. Add them in the web app.', style: body(16, color: K.muted)),
+      for (final s in slots) ...[
+        DoseRow(
+          title: s.med,
+          sub: s.dose == null ? s.time : '${s.time} · logged at ${hhmm(DateTime.fromMillisecondsSinceEpoch(s.dose!['atMs'] as int))}',
+          state: s.dose != null ? DoseState.taken : DoseState.pending,
+        ),
+        gap(10),
+      ],
+      gap(8),
+      Text('ALERTS', style: label()),
+      gap(8),
+      if (app.famAlerts.isEmpty) Text('No alerts.', style: body(16, color: K.muted)),
+      for (final a in app.famAlerts.cast<Map>().take(10)) ...[
+        KCard(
+          eyebrow: '${_alertText[a['kind']]!.$1} · ${hhmm(DateTime.fromMillisecondsSinceEpoch(a['atMs'] as int))}${a['acknowledgedAt'] != null ? ' · ACKNOWLEDGED' : ''}',
+          title: _alertText[a['kind']]!.$2,
+          text: 'In-app: ${a['delivery']['inApp']} · Push: not set up in this prototype',
+          tone: a['acknowledgedAt'] == null ? CardTone.danger : CardTone.white,
+        ),
+        if (a['acknowledgedAt'] == null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => app.acknowledge(a['id'] as String),
+              child: Text('Acknowledge', style: body(15, weight: FontWeight.w700).copyWith(decoration: TextDecoration.underline)),
+            ),
+          ),
+        gap(6),
+      ],
+      gap(12),
+      Text("PAIR ${(g['personName'] as String).toUpperCase()}'S PHONE", style: label()),
+      gap(8),
+      if (app.famCode != null) ...[title(app.famCode!, size: 34), Text('One-time code. Type it on her phone under Settings → Pair.', style: body(14, color: K.muted)), gap(8)],
+      Btn('Make a pairing code', tone: Tone.outline, height: 56, size: 20, onTap: app.makePairingCode),
+    ]);
   }
 }

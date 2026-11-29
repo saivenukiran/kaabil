@@ -1,5 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The Kaabil server (apps/api). Plain http is allowed for a server on the local network in this prototype. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Kaabil listens for her answer. The recogniser returns text; audio is never stored. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
+        android:usesCleartextTraffic="true"
         android:label="Kaabil"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
@@ -40,6 +45,13 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Android 11+ only lets the app see the speech engines it declares here. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
     </queries>
 </manifest>

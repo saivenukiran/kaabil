@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kaabil/languages.g.dart';
 import 'package:kaabil/main.dart';
@@ -5,6 +8,28 @@ import 'package:kaabil/screens.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:kaabil/state.dart';
 import 'package:kaabil/ui.dart';
+import 'package:kaabil/voice.dart';
+
+import 'interpret_cases.g.dart';
+
+/// Stands in for the phone's speech engines: speaks at once and "hears" the queued answers.
+class FakeVoice extends Voice {
+  FakeVoice(this.answers, {this.hasVoice = true});
+  final List<String> answers;
+  final bool hasVoice;
+  final spoken = <String>[];
+  @override
+  Future<VoiceResult> speak(String text, String locale) async {
+    spoken.add(text);
+    return hasVoice ? VoiceResult.ok : VoiceResult.noVoice;
+  }
+
+  @override
+  Future<(VoiceResult, String)> listen(String locale) async =>
+      answers.isEmpty ? (VoiceResult.notHeard, '') : (VoiceResult.ok, answers.removeAt(0));
+  @override
+  Future<void> stop() async {}
+}
 
 void main() {
   test('parses a prescription line', () {
@@ -29,6 +54,39 @@ void main() {
     expect(app.alerts.first.title, 'Claimed again, not logged');
   });
 
+  test('what she says means the same on the phone as in packages/core (every word, every language)', () {
+    for (final (text, intent) in interpretCases) {
+      expect(interpret(text), intent, reason: '"$text"');
+    }
+  });
+
+  test('a spoken conversation: Kaabil speaks, hears "I took it", asks, and saves only on a clear Yes', () async {
+    app.deleteAll();
+    app.finishSetup();
+    final te = app.lang;
+    final v = FakeVoice([te.claim, '${te.yes} ${te.no}', te.yes]);
+    app.voice = v;
+    await app.speak(te.say('remind', address: 'అమ్మ', name: 'Metformin', strength: '500'), 'test');
+    await pumpEventQueue();
+    expect(v.spoken, contains(te.say('confirm_log')));
+    expect(v.spoken, contains(te.say('clarify')), reason: 'Yes and No together asks again');
+    expect(app.doses.first.state, DoseState.taken);
+    expect(v.spoken.last, te.say('logged'));
+    expect(app.events.map((e) => e.text), containsAllInOrder([te.claim, '${te.yes} ${te.no}', te.yes]));
+
+    // Nothing heard: no save, a note says so; no voice installed: the note says that too.
+    app.deleteAll();
+    app.finishSetup();
+    app.voice = FakeVoice([]);
+    await app.speak('x', 'test');
+    expect(app.voiceNote, contains('did not catch'));
+    app.voice = FakeVoice([], hasVoice: false);
+    await app.speak('x', 'test', listen: false);
+    expect(app.voiceNote, contains('no Telugu voice'));
+    expect(app.doses.first.state, DoseState.pending);
+    app.voice = Voice();
+  });
+
   test('a contact number becomes a dialler link with digits only', () {
     expect(Contact('Ravi', 'son', '+91 98480-12345').tel.toString(), 'tel:+919848012345');
   });
@@ -43,6 +101,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: M03(key: ValueKey(1)))));
     expect(find.text(app.lang.later), findsWidgets);
     expect(find.text('వద్దు'), findsNothing);
+    await tester.pump(const Duration(seconds: 3)); // Kaabil finishes asking
   });
 
   testWidgets('tapping an option redraws the screen (choices, steps, settings)', (tester) async {
@@ -170,6 +229,64 @@ void main() {
     expect(find.text(hi.listening), findsOneWidget);
     await tap(find.text(hi.claim));
     expect(find.text(hi.say('confirm_log')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3)); // Kaabil finishes asking
+  });
+
+  test('paired with the server: its plan drives the app, and a dose and an SOS reach it', () async {
+    HttpOverrides.global = null; // real sockets, to a stand-in for apps/api on this machine
+    final posted = <String, Map<String, dynamic>>{};
+    final auth = <String?>[];
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      final body = await utf8.decoder.bind(req).join();
+      Object out = {};
+      switch ('${req.method} ${req.uri.path}') {
+        case 'POST /api/device/pair':
+          expect(jsonDecode(body)['code'], '12345678');
+          out = {'deviceToken': 't' * 40, 'groupId': 'g1'};
+        case 'GET /api/device/plan':
+          out = {
+            'groupId': 'g1',
+            'person': {'name': 'Lakshmi', 'address': 'Lakshmi garu'},
+            'lang': 'en',
+            'consent': {'missedDose': true, 'emergency': true},
+            'medicines': [{'id': 'm1', 'name': 'Metformin', 'strength': '500', 'times': ['21:00', '08:00']}],
+          };
+        case 'GET /api/device/poll':
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          out = {'events': [], 'last': 0};
+        default:
+          posted[req.uri.path] = jsonDecode(body) as Map<String, dynamic>;
+          auth.add(req.headers.value('authorization'));
+      }
+      req.response.headers.contentType = ContentType.json;
+      req.response.write(jsonEncode(out));
+      await req.response.close();
+    });
+
+    app.deleteAll();
+    app.server.text = 'http://127.0.0.1:${server.port}/';
+    app.pairCode.text = '1234 5678';
+    expect(await app.pair(), isTrue, reason: app.linkError);
+    expect(app.onboarded, isTrue);
+    expect(app.name.text, 'Lakshmi');
+    expect(app.lang.code, 'en');
+    expect([for (final d in app.doses) d.time], ['08:00', '21:00']);
+    expect(app.medName, 'Metformin 500');
+    expect(app.cardName.text, 'Lakshmi', reason: "the demo's emergency card must not describe someone else");
+    expect(app.conditions.text, isEmpty);
+
+    app.hear(app.lang.claim);
+    app.confirm(true);
+    app.sos();
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(posted['/api/device/doses']?['slotId'], slotFor('m1', '08:00'));
+    expect(posted['/api/device/doses']?['medicineId'], 'm1');
+    expect(posted['/api/device/alerts']?['kind'], 'emergency');
+    expect(auth, everyElement('Bearer ${'t' * 40}'));
+
+    app.deleteAll();
+    await server.close(force: true);
   });
 
   testWidgets('splash, then onboarding step 1', (tester) async {
