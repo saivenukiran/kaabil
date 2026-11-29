@@ -8,7 +8,7 @@ import { schema } from '@kaabil/db';
 import { allowedOrigins } from '../config';
 import { HttpError, notFound, parseBody, unauthorized } from '../http';
 import { getIceServers } from '../iceServers';
-import { MAX_GROUPS_PER_USER, MAX_MEDICINES_PER_GROUP } from '../limits';
+import { MAX_GROUPS_PER_USER, MAX_MEDICINES_PER_GROUP, MAX_STREAMS_PER_GROUP } from '../limits';
 import { relaySignal } from './calls';
 import { alertDto, doseDto, groupDto, listAlerts, listDoses, medicineDto, requireMember } from '../repo';
 import { pollAnswer } from './poll';
@@ -193,11 +193,16 @@ export function careRoutes(d: Deps) {
     const id = c.req.param('id');
     const u = c.get('user');
     await requireMember(d.db, u.id, id);
+    const release = d.bus.reserveStream(id, 'family', MAX_STREAMS_PER_GROUP);
+    if (!release) throw new HttpError(429, 'too_many_streams', 'Too many screens are open for this family. Close one and try again.');
     c.header('Cache-Control', 'no-store');
     c.header('X-Accel-Buffering', 'no');
     return streamSSE(c, async (stream) => {
       const off = d.bus.subscribe(id, 'family', (e) => void stream.writeSSE({ data: JSON.stringify(e) }));
-      stream.onAbort(off);
+      stream.onAbort(() => {
+        off();
+        release();
+      });
       try {
         while (!stream.aborted) {
           await stream.writeSSE({ data: JSON.stringify({ type: 'ping', at: d.now() }) });
@@ -208,6 +213,7 @@ export function careRoutes(d: Deps) {
         }
       } finally {
         off();
+        release();
       }
     });
   });

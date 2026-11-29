@@ -6,3 +6,5 @@
 export const MAX_GROUPS_PER_USER = 10;
 export const MAX_MEDICINES_PER_GROUP = 60;
 export const MAX_PHONES_PER_GROUP = 10;
+/** Live streams open at once for one group and audience (the family side, or the phones). A page that reloads leaves its old stream open for a few seconds, so this is generous. */
+export const MAX_STREAMS_PER_GROUP = 20;

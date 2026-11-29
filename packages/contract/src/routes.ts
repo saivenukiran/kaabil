@@ -165,7 +165,8 @@ export const ROUTES: RouteDoc[] = [
   {
     method: 'GET', path: '/api/care/groups/:id/events', area: 'live', auth: 'session', summary: 'Live events for the family: a server-sent-events stream',
     description: 'Each frame is `data: {json}` followed by a blank line. Types: `dose`, `alert`, `plan`, `device`, `voice`, `ping` (every 15 seconds). The server sends a `ping` the moment the stream opens. The stream closes at the next check if the session or the membership ends. Some proxies hold streams back (a Cloudflare quick tunnel does): then use the poll endpoint, or the client in `@kaabil/contract`, which switches by itself.',
-    params: GROUP, response: { raw: 'A stream of events (see `ServerEvent`)', contentType: 'text/event-stream' }, status: 200, errors: [E.noSession, E.notYours],
+    params: GROUP, response: { raw: 'A stream of events (see `ServerEvent`)', contentType: 'text/event-stream' }, status: 200,
+    errors: [E.noSession, E.notYours, { status: 429, when: '20 streams are already open for this family (code `too_many_streams`). The client retries by itself' }],
   },
   {
     method: 'GET', path: '/api/care/groups/:id/poll', area: 'live', auth: 'session', summary: 'The same events by long polling',
@@ -176,7 +177,8 @@ export const ROUTES: RouteDoc[] = [
   {
     method: 'GET', path: '/api/device/events', area: 'live', auth: 'device', summary: "Live events for the person's phone: a server-sent-events stream",
     description: 'Types: `plan` (the plan changed), `remind` (start a reminder now: from the developer console), `voice` (the family\'s recordings changed), `ping`. Send the device token in the `Authorization` header (so use `fetch`, not `EventSource`, which cannot set headers).',
-    response: { raw: 'A stream of events', contentType: 'text/event-stream' }, status: 200, errors: [E.badToken],
+    response: { raw: 'A stream of events', contentType: 'text/event-stream' }, status: 200,
+    errors: [E.badToken, { status: 429, when: '20 streams are already open for the phones of this group (code `too_many_streams`). The client retries by itself' }],
   },
   {
     method: 'GET', path: '/api/device/poll', area: 'live', auth: 'device', summary: "The phone's events by long polling",
