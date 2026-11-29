@@ -74,6 +74,20 @@ export function readTimeZone(value: string): string {
   return value;
 }
 
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/**
+ * When the app runs on this machine (BASE_URL is localhost, 127.0.0.1 or [::1]), the other two names are
+ * the same app. Someone who opens http://127.0.0.1:8080 instead of http://localhost:8080 would otherwise
+ * sign up fine and then be refused ("bad_origin") when creating the care group. Only loopback names are
+ * added, so nothing outside this machine becomes trusted.
+ */
+export function loopbackAliases(baseUrl: string): string[] {
+  const u = new URL(baseUrl);
+  if (!LOOPBACK_HOSTS.includes(u.hostname)) return [];
+  return LOOPBACK_HOSTS.filter((h) => h !== u.hostname).map((h) => `${u.protocol}//${h}${u.port ? `:${u.port}` : ''}`);
+}
+
 export function loadConfig(env: Env = process.env, read?: (p: string) => string): Config {
   const baseUrl = readOrigin('BASE_URL', (env.BASE_URL ?? 'http://localhost:8080').replace(/\/$/, ''));
   const dbPassword = readSecret(env, 'DB_PASSWORD', read);
@@ -85,11 +99,16 @@ export function loadConfig(env: Env = process.env, read?: (p: string) => string)
   return {
     port: readNumber(env, 'PORT', 3000, 1, 65535),
     baseUrl,
-    trustedOrigins: (env.TRUSTED_ORIGINS ?? '')
-      .split(',')
-      .map((s) => s.trim().replace(/\/$/, ''))
-      .filter(Boolean)
-      .map((s) => readOrigin('TRUSTED_ORIGINS', s)),
+    trustedOrigins: [
+      ...new Set([
+        ...(env.TRUSTED_ORIGINS ?? '')
+          .split(',')
+          .map((s) => s.trim().replace(/\/$/, ''))
+          .filter(Boolean)
+          .map((s) => readOrigin('TRUSTED_ORIGINS', s)),
+        ...loopbackAliases(baseUrl),
+      ]),
+    ],
     databaseUrl,
     authSecret: need(readSecret(env, 'AUTH_SECRET', read), 'AUTH_SECRET'),
     devConsole: env.KAABIL_DEV_CONSOLE === '1',
