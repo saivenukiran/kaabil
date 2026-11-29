@@ -187,9 +187,9 @@ More: [backend.md](backend.md) and `docs/SPECS.md` section 8. TLS is not in the 
 
 ```bash
 docker compose up --build          # http://localhost:8080, no keys
-npm run smoke                      # the real flow through the proxy, with checks
-npm run e2e                        # browser scripts (TestSutra) against a running copy
-npx tsx scripts/gen-api-docs.mjs   # regenerate endpoints.md and openapi.json after changing the route list
+pnpm smoke                      # the real flow through the proxy, with checks
+pnpm e2e                        # browser scripts (TestSutra) against a running copy
+pnpm exec tsx scripts/gen-api-docs.mjs   # regenerate endpoints.md and openapi.json after changing the route list
 ```
 
 `http://localhost:8080/test/` is a page with the family phone and the person's phone side by side on the real backend, and `/dev` is a plain console. Both are developer tools.

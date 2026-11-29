@@ -10,9 +10,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@kaabil/contract": "*",
-    "@kaabil/core": "*",
-    "@kaabil/voice": "*"
+    "@kaabil/contract": "workspace:*",
+    "@kaabil/core": "workspace:*",
+    "@kaabil/voice": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

@@ -1,7 +1,7 @@
 // Smoke test: does the built app really start and serve what we claim?
 //
-//   npm run smoke                      builds and starts the Docker image, checks it, stops it
-//   npm run smoke -- http://host:port  checks a server that is already running
+//   pnpm smoke                      builds and starts the Docker image, checks it, stops it
+//   pnpm smoke http://host:port  checks a server that is already running
 //   add --no-headers                   skip the security-header checks (for a plain dev server;
 //                                      the headers come from nginx.conf inside the image)
 //   add --no-stream                    skip the raw live-stream check (a Cloudflare quick tunnel holds streams back;
@@ -90,7 +90,7 @@ if (!base) {
   if (!hasDocker()) {
     console.log('SKIPPED: Docker is not installed on this machine, so the image was not started.');
     console.log('Install Docker, or run this on a machine that has it, or start the app yourself and run:');
-    console.log('  npm run smoke -- http://localhost:8080');
+    console.log('  pnpm smoke http://localhost:8080');
     process.exit(2);
   }
   console.log('Building and starting the image (docker compose up -d --build)...');

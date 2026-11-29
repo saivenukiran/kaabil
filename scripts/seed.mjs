@@ -1,8 +1,8 @@
 // Seeds a fictional demo family on a running copy of the app, so a demo starts in seconds:
 //
 //   docker compose up -d --build
-//   npm run seed                          # http://localhost:8080
-//   npm run seed -- http://localhost:8080
+//   pnpm seed                          # http://localhost:8080
+//   pnpm seed http://localhost:8080
 //
 // It signs up (or signs in) a demo family member, makes the care group for "Amma" in Telugu with two
 // medicines, and prints a fresh pairing code to type on the person's phone. The password is made up

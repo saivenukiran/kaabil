@@ -120,7 +120,7 @@ const { bytes, energy } = await call.receivedAudio();   // is voice really arriv
 
 This is the test that matters, and it has **not been done yet**. It needs two devices that can reach the page over HTTPS (a phone needs HTTPS for its microphone).
 
-**Setup (once).** On the computer, with the stack running (`docker compose up`, then `npm run up --workspace @kaabil/edge` for the public HTTPS address), open `https://kaabil.saivenukiran.workers.dev/test/` (or your own address).
+**Setup (once).** On the computer, with the stack running (`docker compose up`, then `pnpm --filter @kaabil/edge run up` for the public HTTPS address), open `https://kaabil.saivenukiran.workers.dev/test/` (or your own address).
 
 | Step | On the computer (the family) | On the phone (the person) |
 |---|---|---|
@@ -147,11 +147,11 @@ Please send what you see (with the device and network for each) so the result ca
 ## Running the tests
 
 ```bash
-npm test                                   # includes the call rules, controller, server and schema tests
-npm run e2e                                # TestSutra: ring/answer/connect/hang up, and ring/decline
+pnpm test                                   # includes the call rules, controller, server and schema tests
+pnpm e2e                                # TestSutra: ring/answer/connect/hang up, and ring/decline
 # Voice really flowing needs a browser that has a (fake) microphone, started fresh each time:
 chrome --headless=new --remote-debugging-port=9333 --user-data-dir=<a NEW folder> --use-fake-device-for-media-stream --use-fake-ui-for-media-stream
-KAABIL_E2E_ATTACH=http://127.0.0.1:9333 npm run e2e
+KAABIL_E2E_ATTACH=http://127.0.0.1:9333 pnpm e2e
 ```
 
 (Sign-up allows 10 a minute per address, so many repeated test runs in a minute can fail at sign-up.)

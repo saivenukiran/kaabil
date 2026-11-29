@@ -23,19 +23,19 @@ The Worker forwards only to an `https` address whose host ends in `.trycloudflar
 
 ## Deploy
 
-One time, as the owner of the Cloudflare account: `npx wrangler login` (it opens a browser to allow Wrangler).
+One time, as the owner of the Cloudflare account: `pnpm dlx wrangler@4 login` (it opens a browser to allow Wrangler).
 
 ```bash
-npm ci
-npm run build:assets --workspace @kaabil/edge        # builds the app and the test page into packages/edge/public
+pnpm install
+pnpm --filter @kaabil/edge build:assets        # builds the app and the test page into packages/edge/public
 cd packages/edge
-npx wrangler deploy                                   # prints https://kaabil.<account>.workers.dev
+pnpm dlx wrangler@4 deploy                                   # prints https://kaabil.<account>.workers.dev
 ```
 
 ## The short way: one command
 
 ```bash
-KAABIL_CLOUDFLARED=<path to cloudflared.exe> KAABIL_EDGE_URL=https://kaabil.<account>.workers.dev npm run up --workspace @kaabil/edge
+KAABIL_CLOUDFLARED=<path to cloudflared.exe> KAABIL_EDGE_URL=https://kaabil.<account>.workers.dev pnpm --filter @kaabil/edge run up
 ```
 
 It starts the backend with the right public address, starts the tunnel, tells the Worker where it is, checks the whole path, prints the address to open on the phone, and keeps running (Ctrl-C stops the tunnel). Run it again after a restart: the tunnel gets a new address every time and the script sets it. The steps below are what it does, one by one.
@@ -46,7 +46,7 @@ A quick tunnel gets a new address each time it starts. Start it, tell the Worker
 
 ```bash
 cloudflared tunnel --url http://localhost:8080        # prints https://<random>.trycloudflare.com
-npx wrangler kv key put origin https://<random>.trycloudflare.com --binding CONFIG --remote
+pnpm dlx wrangler@4 kv key put origin https://<random>.trycloudflare.com --binding CONFIG --remote
 
 # the backend must trust the address people open (the Worker's), not the tunnel's
 KAABIL_BASE_URL=https://kaabil.<account>.workers.dev docker compose up -d

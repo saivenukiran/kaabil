@@ -1,0 +1,9 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm runs no dependency install scripts unless listed here; an unlisted one fails the install.
+allowBuilds:
+  esbuild: true
+  es-module-lexer: false
+  fsevents: false

@@ -138,7 +138,7 @@ export const SCRIPTS = [
     requirements: ['calls', 'webrtc', 'voice-in-call'],
     // TestSutra's own browser has no microphone. This one needs a browser started with a fake one and attached to:
     //   chrome --headless=new --remote-debugging-port=9333 --user-data-dir=<a new folder> --use-fake-device-for-media-stream --use-fake-ui-for-media-stream
-    //   KAABIL_E2E_ATTACH=http://127.0.0.1:9333 npm run e2e
+    //   KAABIL_E2E_ATTACH=http://127.0.0.1:9333 pnpm e2e
     needsMicrophone: true,
     steps: [
       ...SETUP,

@@ -1,6 +1,6 @@
 // Fails when a number written in the docs no longer matches the code, so PRD, SPECS, the FSD
 // and the README cannot drift apart from what the tests say. Run by the pre-push guard and
-// by `npm run docs:check`.
+// by `pnpm docs:check`.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -73,7 +73,7 @@ for (const m of fsdReadme.matchAll(/^\| \d+ \| \[[^\]]+\]\(([^)]+\.md)\) \| [^|]
 
 // 4. The generated API reference matches the route list (docs/api/endpoints.md and openapi.json)
 {
-  const gen = spawnSync(process.execPath, [join(dirname(require.resolve('tsx/package.json')), 'dist', 'cli.mjs'), 'scripts/gen-api-docs.mjs', '--check'], { encoding: 'utf8' });
+  const gen = spawnSync(process.execPath, [join(dirname(createRequire(join(process.cwd(), 'package.json')).resolve('tsx/package.json')), 'dist', 'cli.mjs'), 'scripts/gen-api-docs.mjs', '--check'], { encoding: 'utf8' });
   const said = ((gen.stdout ?? '') + (gen.stderr ?? '')).trim().split('\n').pop() ?? '';
   if (gen.status === 0) ok.push('docs/api: ' + said);
   else problems.push('docs/api: ' + (said || 'the API reference could not be checked') + '');
