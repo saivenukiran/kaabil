@@ -22,4 +22,4 @@ packages/edge/public/
 /graft/
 
 # Local API database for `pnpm --filter @kaabil/api dev:lite`.
-.pglite/
+.pglite*/
