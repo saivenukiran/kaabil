@@ -11,7 +11,7 @@ export type Need = (typeof NEEDS)[number];
 export const NEED_TEXT: Record<Need, { title: string; hint: string }> = {
   reading: { title: 'Reading labels', hint: 'Medicine photo and colour lead on every dose' },
   seeing: { title: 'Seeing', hint: 'Contrast theme, every size one step up' },
-  hearing: { title: 'Hearing', hint: 'Large captions stay until she answers' },
+  hearing: { title: 'Hearing', hint: 'Large captions stay until the person answers' },
   remembering: { title: 'Remembering', hint: 'Today\'s doses shown; "Not yet" replaces No' },
   touch: { title: 'Using a touchscreen', hint: 'Voice first, no typing box, larger buttons' },
   speaking: { title: 'Speaking clearly', hint: 'Yes and No always shown, large' },

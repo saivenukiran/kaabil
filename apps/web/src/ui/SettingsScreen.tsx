@@ -34,7 +34,7 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
   const consent = g?.consent ?? state.consent;
   const changeLang = (l: LangCode) => { update((s) => setLang(s, l)); if (g) cloud.updateGroup({ lang: l }); };
   const changeConsent = (patch: Partial<typeof consent>) => { update((s) => setConsent(s, patch)); if (g) cloud.updateGroup({ consent: { ...consent, ...patch } }); };
-  const name = state.person.name || 'Amma';
+  const name = state.person.name || 'Person';
   const card = extras.card;
   const setCard = (patch: Partial<typeof card>) => updateExtras((e) => ({ ...e, card: { ...e.card, ...patch } }));
 
@@ -45,7 +45,7 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
         <div>
           <div className="card">
             <h3>What is hard for {name}</h3>
-            <p className="small muted" style={{ marginBottom: 8 }}>Her screen changes at once. She is never asked to pick a mode.</p>
+            <p className="small muted" style={{ marginBottom: 8 }}>The person’s screen changes at once. They are never asked to pick a mode.</p>
             {NEEDS.map((n) => {
               const on = extras.needs.includes(n);
               return (
@@ -58,13 +58,13 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
           </div>
 
           <div className="card">
-            <h3>Theme on her screen</h3>
+            <h3>Theme on the person’s screen</h3>
             <div className="row" role="radiogroup" aria-label="Theme">
               {THEMES.map((t) => (
                 <button key={t.id} type="button" role="radio" aria-checked={extras.theme === t.id} className={`pill-btn ${extras.theme === t.id ? 'active' : ''}`} onClick={() => updateExtras((e) => ({ ...e, theme: t.id }))}>{t.label}</button>
               ))}
             </div>
-            {extras.needs.includes('seeing') && <p className="small muted" style={{ marginTop: 8 }}>“Seeing” is ticked, so her screen uses Contrast whatever is chosen here.</p>}
+            {extras.needs.includes('seeing') && <p className="small muted" style={{ marginTop: 8 }}>“Seeing” is ticked, so the person’s screen uses Contrast whatever is chosen here.</p>}
           </div>
 
           <div className="card">
@@ -80,7 +80,7 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
           <div className="card">
             <h3>Tell the family when</h3>
             <Switch title="A dose is missed" hint="After the repeat is also unanswered" checked={consent.missedDose} onChange={(v) => changeConsent({ missedDose: v })} />
-            <Switch title="An emergency phrase is heard" hint="Also shows 112 on her screen" checked={consent.emergency} onChange={(v) => changeConsent({ emergency: v })} />
+            <Switch title="An emergency phrase is heard" hint="Also shows 112 on the person’s screen" checked={consent.emergency} onChange={(v) => changeConsent({ emergency: v })} />
             <p className="small muted">Push notifications are not set up in this prototype.</p>
           </div>
         </div>
@@ -103,13 +103,13 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
             {extras.contacts.length < 2 && (
               <button type="button" className="mini" style={{ marginTop: 8 }} onClick={() => updateExtras((e) => ({ ...e, contacts: [...e.contacts, { name: '', relation: '', phone: '' }] }))}>+ Add a contact</button>
             )}
-            <Switch title="Show on her SOS screen" hint="Under the 112 button" checked={card.showOnSos} onChange={(v) => setCard({ showOnSos: v })} />
+            <Switch title="Show on the person’s SOS screen" hint="Under the 112 button" checked={card.showOnSos} onChange={(v) => setCard({ showOnSos: v })} />
             <p className="small muted">Calls open the phone's dialler. Kaabil never says a call was made.</p>
           </div>
 
           <div className="card">
             <h3>Person and medicines</h3>
-            <p className="small muted" style={{ marginBottom: 8 }}>Name, how Kaabil addresses her, and the medicine plan.</p>
+            <p className="small muted" style={{ marginBottom: 8 }}>Name, how Kaabil addresses the person, and the medicine plan.</p>
             <div className="btn-row"><Btn tone="outline" label="Open family view" onClick={openFamily} /><Btn tone="outline" label="Run setup again" onClick={openSetup} /></div>
           </div>
 

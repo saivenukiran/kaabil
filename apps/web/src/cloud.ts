@@ -49,7 +49,8 @@ const store = {
   put: (k: string, v: string | null) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } },
 };
 
-export const errorText = (e: unknown) => (e instanceof ApiError ? (e.status === 0 ? e.message : `${e.message} (${e.code})`) : e instanceof TypeError ? 'Cannot reach the server.' : String(e));
+/** Plain words for the screen. The server's messages are written for people; the code only names them for logs. */
+export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof TypeError ? 'Cannot reach the server.' : String(e));
 
 /** Runs a call and shows its error on the screen instead of throwing. */
 async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
@@ -107,10 +108,10 @@ export async function openGroup(id: string): Promise<void> {
 /** A new care group from what setup already holds on this browser: her name, address, language and medicines. */
 export const createGroupFromLocal = () => attempt(async () => {
   const s = getState();
-  const g = await client.family.createGroup({ personName: s.person.name || 'Amma', address: s.person.address, lang: s.lang, consent: s.consent });
+  const g = await client.family.createGroup({ personName: s.person.name || 'Person', address: s.person.address, lang: s.lang, consent: s.consent });
   for (const m of s.medicines) await client.family.addMedicine(g.id, { name: m.name, strength: m.strength, times: m.times });
+  store.put(GROUP_KEY, g.id); // refreshMe opens this one
   await refreshMe();
-  await openGroup(g.id);
 });
 
 const gid = () => cloud.group?.id;

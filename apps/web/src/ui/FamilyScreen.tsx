@@ -76,14 +76,14 @@ function Setup({ state }: { state: AppState }) {
 
   return (
     <div className="card" id="medicines">
-      <h3>Medicines and how Kaabil talks to her</h3>
+      <h3>Medicines and how Kaabil addresses the person</h3>
       <div className="row">
         <label>Name <input value={state.person.name} onChange={(e) => (online ? cloud.updateGroup({ personName: e.target.value }) : update((s) => setPerson(s, { name: e.target.value })))} /></label>
-        <label>How Kaabil addresses her <input value={state.person.address} lang={state.lang} onChange={(e) => (online ? cloud.updateGroup({ address: e.target.value }) : update((s) => setPerson(s, { address: e.target.value })))} /></label>
+        <label>How Kaabil addresses the person <input value={state.person.address} lang={state.lang} onChange={(e) => (online ? cloud.updateGroup({ address: e.target.value }) : update((s) => setPerson(s, { address: e.target.value })))} /></label>
       </div>
       <label htmlFor="med">Type or dictate a medicine (for example “Metformin 500, 1-0-1”)</label>
       <div className="typed">
-        <input id="med" value={line} onChange={(e) => setLine(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && read()} placeholder="Metformin 500, 1-0-1" />
+        <input id="med" value={line} maxLength={120} onChange={(e) => setLine(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && read()} placeholder="Metformin 500, 1-0-1" />
         <button type="button" onClick={read}>Read it</button>
       </div>
       {error && <p className="notice" role="alert">{error}</p>}
@@ -121,7 +121,7 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
   const state = view ?? local;
   const ack = (id: string) => (view ? void cloud.acknowledgeAlert(id) : update((s) => acknowledge(s, id)));
   const extras = useExtras();
-  const name = state.person.name || 'Amma';
+  const name = state.person.name || 'Person';
   const slots = state.medicines.flatMap((m) => m.times.map((t) => ({ m, t, s: slotStatus(state, m.id, t) })));
   const answered = slots.filter((x) => x.s.tone === 'ok').length;
   const due = slots.filter((x) => atTimeOfDay(state.clockMs, x.t) <= state.clockMs).length;
@@ -141,7 +141,7 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
         {view
           ? `Live from the server · ${link.live === 'open' ? 'connected' : link.live} · ${link.group!.devices.length} phone(s) paired`
           : 'Demo data on this browser only.'}{' '}
-        {openAccount && <button type="button" className="link-button" onClick={openAccount}>{view ? 'Account' : 'Sign in to see her real day'}</button>}
+        {openAccount && <button type="button" className="link-button" onClick={openAccount}>{view ? 'Account' : 'Sign in to see the person’s day'}</button>}
       </p>
       {link.error && <p className="notice" role="alert">{link.error}</p>}
 
@@ -182,7 +182,7 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
             {state.transcripts.slice(-10).map((t, i) => (
               <div key={i} className="event"><b>{fmtTime(t.atMs)}</b><span><span className="muted">{t.who === 'person' ? name : 'Kaabil'}:</span> {t.text}</span></div>
             ))}
-            {state.transcripts.length === 0 && <p className="muted small">{view ? 'What she says stays on her phone. Doses and alerts come here.' : 'Nothing yet. Text only; audio is never stored.'}</p>}
+            {state.transcripts.length === 0 && <p className="muted small">{view ? 'What the person says stays on their phone. Doses and alerts come here.' : 'Nothing yet. Text only; audio is never stored.'}</p>}
           </div>
         </div>
 
@@ -204,10 +204,10 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
           <div className="section-head"><p className="lbl">Do next</p></div>
           <div className="tiles">
             {view
-              ? link.group!.devices.length > 0 && <button type="button" className="tile" onClick={() => void cloud.remindHerNow()}><b>Test a reminder</b><span>Her phone reminds her now</span></button>
-              : next && <button type="button" className="tile" onClick={() => { update((s) => jumpTo(s, next.t)); openPerson?.(); }}><b>Test a reminder</b><span>Jump to {next.t} and see her screen</span></button>}
+              ? link.group!.devices.length > 0 && <button type="button" className="tile" onClick={() => void cloud.remindHerNow()}><b>Test a reminder</b><span>The person’s phone reminds them now</span></button>
+              : next && <button type="button" className="tile" onClick={() => { update((s) => jumpTo(s, next.t)); openPerson?.(); }}><b>Test a reminder</b><span>Jump to {next.t} and see the person’s screen</span></button>}
             {openSettings && <button type="button" className="tile" onClick={openSettings}><b>Emergency card</b><span>{extras.card.bloodGroup ? 'Filled in' : 'Blood group missing'}</span></button>}
-            {openVoice && <button type="button" className="tile" onClick={openVoice}><b>Voice check</b><span>Hear what she hears</span></button>}
+            {openVoice && <button type="button" className="tile" onClick={openVoice}><b>Voice check</b><span>Hear what the person hears</span></button>}
             <a className="tile" href="#medicines" style={{ color: 'inherit', textDecoration: 'none' }}><b>+ Add a medicine</b><span>Type it the way the doctor wrote it</span></a>
           </div>
 

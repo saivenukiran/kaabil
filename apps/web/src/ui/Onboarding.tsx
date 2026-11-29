@@ -4,7 +4,7 @@ import { update, useAppState } from '../store';
 import { NEED_TEXT, NEEDS, toggleNeed, updateExtras, useExtras } from '../extras';
 import { Btn, Mascot, Switch } from './parts';
 
-const STEPS = ['Who is setting up', 'About her', 'What is hard', 'Medicines'];
+const STEPS = ['Who is setting up', 'About the person', 'What is hard', 'Medicines'];
 
 /** First run, for the family member: four short steps, then the person's screen. */
 export function Onboarding({ done }: { done: () => void }) {
@@ -15,7 +15,7 @@ export function Onboarding({ done }: { done: () => void }) {
   const [line, setLine] = useState('Metformin 500, 1-0-1');
   const [draft, setDraft] = useState<ParsedMedicine | null>(null);
   const [error, setError] = useState('');
-  const name = state.person.name || 'Amma';
+  const name = state.person.name || 'the person';
 
   const read = () => {
     const r = parseMedicineLine(line);
@@ -45,12 +45,12 @@ export function Onboarding({ done }: { done: () => void }) {
           <div className="bubble"><Mascot size={88} /><p>Hello, I'm Kaabil. Let's set things up together. It takes about 5 minutes.</p></div>
           <h2 className="title">Who is setting up Kaabil?</h2>
           <button type="button" className="choice" aria-pressed={helping} onClick={() => setHelping(true)}>
-            <span><b>I'm helping a family member</b><span>A son, daughter or carer sets it up for them</span></span><span className="mark" aria-hidden="true">{helping ? '✓' : ''}</span>
+            <span><b>I'm helping someone</b><span>A family member, friend or caregiver can help</span></span><span className="mark" aria-hidden="true">{helping ? '✓' : ''}</span>
           </button>
           <button type="button" className="choice" aria-pressed={!helping} onClick={() => setHelping(false)}>
             <span><b>I'm setting it up for myself</b><span>Kaabil reads every step aloud and you can answer by voice</span></span><span className="mark" aria-hidden="true">{!helping ? '✓' : ''}</span>
           </button>
-          <div className="card soft"><p className="eyebrow">Best done together</p><p><b>Sit beside {name}.</b> Kaabil reads each answer aloud so she hears what is saved. You can stop and finish later.</p></div>
+          {helping && <div className="card soft"><p className="eyebrow">Best done together</p><p><b>Set up together.</b> Include the person in decisions about their care. You can stop and finish later.</p></div>}
         </>
       )}
 
@@ -58,7 +58,7 @@ export function Onboarding({ done }: { done: () => void }) {
         <>
           <h2 className="title">Who is Kaabil for?</h2>
           <label>Name <span className="muted">(shown to the family)</span><input value={state.person.name} onChange={(e) => update((s) => setPerson(s, { name: e.target.value }))} /></label>
-          <label>How Kaabil addresses her <span className="muted">(used in every spoken sentence)</span><input lang={state.lang} value={state.person.address} onChange={(e) => update((s) => setPerson(s, { address: e.target.value }))} /></label>
+          <label>How Kaabil should address the person <span className="muted">(used in every spoken sentence)</span><input lang={state.lang} value={state.person.address} onChange={(e) => update((s) => setPerson(s, { address: e.target.value }))} /></label>
           <label htmlFor="ob-lang">Language</label>
           <select id="ob-lang" value={state.lang} onChange={(e) => update((s) => setLang(s, e.target.value as LangCode))}>
             {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.nativeName} · {l.name}{l.review === 'draft' ? ' (draft)' : ''}</option>)}
@@ -69,7 +69,7 @@ export function Onboarding({ done }: { done: () => void }) {
       {step === 2 && (
         <>
           <h2 className="title">What is hard for {name}?</h2>
-          <p className="muted small">Pick any. Only the family sees this. Her screen adapts to it.</p>
+          <p className="muted small">Pick any. Only the family sees this. The person's screen adapts to these choices.</p>
           {NEEDS.map((n) => {
             const on = extras.needs.includes(n);
             return (

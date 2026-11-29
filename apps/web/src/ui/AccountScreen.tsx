@@ -16,6 +16,7 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
   const [code, setCode] = useState<PairingCode | null>(null);
   const [phoneCode, setPhoneCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const phoneDigits = phoneCode.replace(/\D/g, '');
   const run = async (f: () => Promise<unknown>) => { setBusy(true); try { await f(); } finally { setBusy(false); } };
 
   return (
@@ -51,12 +52,12 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
                 )}
                 {link.me.groups.length === 0 && (
                   <>
-                    <p className="small muted">No care group yet. Make one from this browser's setup: {local.person.name || 'Amma'}, {local.medicines.length} medicine(s).</p>
+                    <p className="small muted">No care group yet. Make one from this browser's setup: {local.person.name || 'Person'}, {local.medicines.length} medicine(s).</p>
                     <Btn tone="ink" label="Create the care group" disabled={busy} onClick={() => void run(cloud.createGroupFromLocal)} />
                   </>
                 )}
                 {link.group && <Btn tone="outline" label={`Open ${link.group.personName}'s day`} sub={`Live: ${link.live}`} onClick={openFamily} />}
-                <button type="button" className="link-button" onClick={() => void cloud.signOut()}>Sign out</button>
+                <button type="button" className="link-button" onClick={() => { setMode('in'); setPassword(''); setCode(null); void cloud.signOut(); }}>Sign out</button>
               </>
             )}
           </div>
@@ -64,8 +65,9 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
           {link.group && (
             <div className="card">
               <h3>{link.group.personName}'s phone</h3>
-              <p className="small muted">Make a one-time code, then type it on her phone (in the Kaabil app, or in this web app under Account and sync).</p>
-              <Btn label="Make a pairing code" disabled={busy || link.group.role !== 'owner'} sub={link.group.role !== 'owner' ? 'Only the owner can' : undefined} onClick={() => void run(async () => setCode((await cloud.pairingCode()) ?? null))} />
+              <p className="small muted">Make a one-time code, then type it on the person’s phone (in the Kaabil app, or in this web app under Account and sync).</p>
+              {/* Not tied to `busy`: the group appears while its creation is still finishing, and the press must work then too. */}
+              <Btn label="Make a pairing code" disabled={link.group.role !== 'owner'} sub={link.group.role !== 'owner' ? 'Only the owner can' : undefined} onClick={() => void run(async () => setCode((await cloud.pairingCode()) ?? null))} />
               {code && <p className="title" aria-live="polite" style={{ letterSpacing: 4 }}>{code.code.replace(/(\d{4})(\d{4})/, '$1 $2')} <span className="small muted">valid until {fmtTime(code.expiresAt)}</span></p>}
               <ul className="plain">
                 {link.group.devices.map((d) => (
@@ -82,19 +84,20 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
 
         <div>
           <div className="card">
-            <h3>Use this browser as her phone</h3>
+            <h3>Use this browser as the person’s phone</h3>
             {link.paired ? (
               <>
                 <p className="ok">Paired. Reminders follow the plan on the server, on the real clock.</p>
                 <p className="small muted" role="status">Server link: {link.phoneLive}{link.waiting ? ` · ${link.waiting} waiting to send` : ' · everything sent'}</p>
-                <Btn tone="outline" label="Open her screen" onClick={openPerson} />
+                <Btn tone="outline" label="Open the person’s screen" onClick={openPerson} />
                 <button type="button" className="link-button" onClick={cloud.unpairPhone}>Unpair this browser</button>
               </>
             ) : (
-              <form onSubmit={(e) => { e.preventDefault(); void run(async () => { await cloud.pairPhone(phoneCode); if (cloud.getCloud().paired) openPerson(); }); }}>
-                <p className="small muted">The family makes the code. This browser then gets her medicines from the server and tells the family every dose and alert.</p>
-                <label>Pairing code <input value={phoneCode} onChange={(e) => setPhoneCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder="1234 5678" required /></label>
-                <button type="submit" className="btn ink" disabled={busy}><b>Pair</b></button>
+              <form onSubmit={(e) => { e.preventDefault(); if (phoneDigits.length === 8) void run(async () => { await cloud.pairPhone(phoneDigits); if (cloud.getCloud().paired) openPerson(); }); }}>
+                <p className="small muted">The family makes the code. This browser then gets the person’s medicines from the server and tells the family every dose and alert.</p>
+                <label>Pairing code <input value={phoneCode} onChange={(e) => setPhoneCode(e.target.value.replace(/[^\d ]/g, '').slice(0, 9))} inputMode="numeric" autoComplete="one-time-code" placeholder="1234 5678" aria-describedby="pair-hint" required /></label>
+                <p id="pair-hint" className="small muted">{phoneDigits.length === 8 ? 'Ready to pair.' : `The code has 8 digits (${phoneDigits.length} typed).`}</p>
+                <button type="submit" className="btn ink" disabled={busy || phoneDigits.length !== 8}><b>Pair</b></button>
               </form>
             )}
           </div>
