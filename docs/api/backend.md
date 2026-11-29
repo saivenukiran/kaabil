@@ -65,7 +65,7 @@ Set by environment variables. In `docker compose` the secrets are generated and 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `KAABIL_BASE_URL` (compose) → `BASE_URL` | `http://localhost:8080` | The address people open. Cookies are `Secure` if it starts with `https`, HSTS is sent only then, and the origin check accepts this address |
+| `KAABIL_BASE_URL` (compose) → `BASE_URL` | `http://localhost:8080` | The address people open. Cookies are `Secure` if it starts with `https`, HSTS is sent only then, and the origin check accepts this address. When it is `localhost`, `127.0.0.1` or `[::1]`, the other two names (same port) are accepted too, so opening the app either way works |
 | `KAABIL_TRUSTED_ORIGINS` (compose) → `TRUSTED_ORIGINS` | none | More addresses allowed to send cookie-authenticated, data-changing requests, comma separated (a LAN address, a tunnel) |
 | `KAABIL_DEV_CONSOLE` | `1` in compose | The console at `/dev` and `POST /api/dev/remind-now`. Set `0` in any real deployment |
 | `KAABIL_TZ` | `Asia/Kolkata` | The time zone medicine times such as 08:00 are read in, for the server's missed-dose check |
