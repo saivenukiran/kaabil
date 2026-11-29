@@ -298,6 +298,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@kaabil/contract':
+        specifier: workspace:*
+        version: link:../../packages/contract
       '@kaabil/core':
         specifier: workspace:*
         version: link:../../packages/core

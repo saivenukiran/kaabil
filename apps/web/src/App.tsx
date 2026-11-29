@@ -7,11 +7,13 @@ import { TestPanel } from './ui/TestPanel';
 import { VoiceCheck } from './ui/VoiceCheck';
 import { SettingsScreen } from './ui/SettingsScreen';
 import { Onboarding } from './ui/Onboarding';
+import { AccountScreen } from './ui/AccountScreen';
+import { useCloud } from './cloud';
 import { Icon } from './ui/parts';
 import { resetDemo, update, useAppState } from './store';
 import { resetExtras, useExtras } from './extras';
 
-type Tab = 'person' | 'family' | 'settings' | 'split' | 'tests' | 'voice' | 'roadmap' | 'setup';
+type Tab = 'person' | 'family' | 'settings' | 'account' | 'split' | 'tests' | 'voice' | 'roadmap' | 'setup';
 
 const MAIN: { id: Tab; label: string; icon: string }[] = [
   { id: 'person', label: 'Amma', icon: 'person' },
@@ -19,6 +21,7 @@ const MAIN: { id: Tab; label: string; icon: string }[] = [
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 const MORE: { id: Tab; label: string }[] = [
+  { id: 'account', label: 'Account and sync' },
   { id: 'split', label: 'Side by side' },
   { id: 'tests', label: 'Test panel' },
   { id: 'voice', label: 'Voice check' },
@@ -35,6 +38,7 @@ function fromHash(): Tab | null {
 export function App() {
   const state = useAppState();
   const extras = useExtras();
+  const link = useCloud();
   const [tab, setTab] = useState<Tab>(() => fromHash() ?? (extras.onboarded ? 'person' : 'setup'));
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => {
@@ -65,7 +69,8 @@ export function App() {
         </div>
         <details className="demo">
           <summary>Demo controls and language{getLanguage(state.lang).review === 'draft' ? ' · draft language' : ''}</summary>
-          <div className="demo-body" role="group" aria-label="Demo controls">
+          {link.paired && <p className="notice">This browser is paired as her phone: it runs on the real clock and the plan comes from the server.</p>}
+          <div className="demo-body" role="group" aria-label="Demo controls" hidden={!!link.paired}>
             <button type="button" className="pill-btn" onClick={() => update((s) => advance(s, 1))}>+1 min</button>
             <button type="button" className="pill-btn" onClick={() => update((s) => advance(s, 10))}>+10 min</button>
             <button type="button" className="pill-btn" onClick={() => update((s) => jumpTo(s, '08:00'))}>Jump to 08:00</button>
@@ -84,7 +89,8 @@ export function App() {
       <main className={tab === 'split' ? 'split' : ''}>
         {tab === 'setup' && <Onboarding done={() => go('person')} />}
         {(tab === 'person' || tab === 'split') && <PersonScreen />}
-        {(tab === 'family' || tab === 'split') && <FamilyScreen openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} />}
+        {(tab === 'family' || tab === 'split') && <FamilyScreen openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} openAccount={() => go('account')} />}
+        {tab === 'account' && <AccountScreen openFamily={() => go('family')} openPerson={() => go('person')} />}
         {tab === 'settings' && <SettingsScreen openFamily={() => go('family')} openVoice={() => go('voice')} openSetup={() => go('setup')} />}
         {tab === 'tests' && <TestPanel />}
         {tab === 'voice' && <VoiceCheck />}

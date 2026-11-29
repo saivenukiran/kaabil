@@ -126,7 +126,7 @@ button.chip { min-height: 44px; }
 .link-button { background: none; border: 0; padding: 8px 4px; text-decoration: underline; text-underline-offset: 3px; font-weight: 700; min-height: 44px; }
 
 label { display: block; font-size: var(--t-caption); color: var(--muted); margin: 8px 0 4px; }
-input[type='text'], input[type='tel'], input:not([type]), input[type='time'], input[type='number'], select, textarea {
+input[type='text'], input[type='email'], input[type='password'], input[type='tel'], input:not([type]), input[type='time'], input[type='number'], select, textarea {
   width: 100%; min-width: 0; padding: 12px 14px; min-height: 48px; border: 1.5px solid var(--outline); border-radius: 14px; background: var(--surface); font-size: var(--t-small);
 }
 .check { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: var(--t-small); margin: 6px 0; min-height: 44px; }

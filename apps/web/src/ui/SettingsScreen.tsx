@@ -2,6 +2,7 @@ import { deleteAllData, LANGUAGES, setConsent, setLang, type LangCode } from '@k
 import { update, useAppState } from '../store';
 import { type Contact, NEED_TEXT, NEEDS, resetExtras, type Theme, toggleNeed, updateExtras, useExtras } from '../extras';
 import { Btn, Switch } from './parts';
+import * as cloud from '../cloud';
 
 const THEMES: { id: Theme; label: string }[] = [
   { id: 'light', label: 'Light' },
@@ -27,6 +28,12 @@ function ContactRow({ c, i }: { c: Contact; i: number }) {
 export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamily: () => void; openVoice: () => void; openSetup: () => void }) {
   const state = useAppState();
   const extras = useExtras();
+  // Signed in: language and alerts are the care group's, on the server. Kept locally too.
+  const g = cloud.useCloud().group;
+  const lang = g?.lang ?? state.lang;
+  const consent = g?.consent ?? state.consent;
+  const changeLang = (l: LangCode) => { update((s) => setLang(s, l)); if (g) cloud.updateGroup({ lang: l }); };
+  const changeConsent = (patch: Partial<typeof consent>) => { update((s) => setConsent(s, patch)); if (g) cloud.updateGroup({ consent: { ...consent, ...patch } }); };
   const name = state.person.name || 'Amma';
   const card = extras.card;
   const setCard = (patch: Partial<typeof card>) => updateExtras((e) => ({ ...e, card: { ...e.card, ...patch } }));
@@ -63,7 +70,7 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
           <div className="card">
             <h3>Language and voice</h3>
             <label htmlFor="settings-language">{name}'s language</label>
-            <select id="settings-language" value={state.lang} onChange={(e) => update((s) => setLang(s, e.target.value as LangCode))}>
+            <select id="settings-language" value={lang} onChange={(e) => changeLang(e.target.value as LangCode)}>
               {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.nativeName} · {l.name}{l.review === 'draft' ? ' (draft)' : ''}</option>)}
             </select>
             <p className="small muted" style={{ margin: '8px 0' }}>Draft translations need native-speaker review. The voice depends on the device.</p>
@@ -72,8 +79,8 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
 
           <div className="card">
             <h3>Tell the family when</h3>
-            <Switch title="A dose is missed" hint="After the repeat is also unanswered" checked={state.consent.missedDose} onChange={(v) => update((s) => setConsent(s, { missedDose: v }))} />
-            <Switch title="An emergency phrase is heard" hint="Also shows 112 on her screen" checked={state.consent.emergency} onChange={(v) => update((s) => setConsent(s, { emergency: v }))} />
+            <Switch title="A dose is missed" hint="After the repeat is also unanswered" checked={consent.missedDose} onChange={(v) => changeConsent({ missedDose: v })} />
+            <Switch title="An emergency phrase is heard" hint="Also shows 112 on her screen" checked={consent.emergency} onChange={(v) => changeConsent({ emergency: v })} />
             <p className="small muted">Push notifications are not set up in this prototype.</p>
           </div>
         </div>

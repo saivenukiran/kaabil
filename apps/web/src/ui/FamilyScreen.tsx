@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { acknowledge, type AlertKind, type AppState, atTimeOfDay, fmtTime, isValidTime, jumpTo, type ParsedMedicine, parseMedicineLine, removeMedicine, saveMedicine, setPerson, slotId } from '@kaabil/core';
 import { update, useAppState } from '../store';
+import * as cloud from '../cloud';
 import { NEED_TEXT, useExtras } from '../extras';
 import { Btn } from './parts';
 
@@ -55,8 +56,8 @@ function Week({ state }: { state: AppState }) {
   );
 }
 
-function Setup() {
-  const state = useAppState();
+function Setup({ state }: { state: AppState }) {
+  const online = !!cloud.getCloud().group;
   const [line, setLine] = useState('');
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<ParsedMedicine | null>(null);
@@ -77,8 +78,8 @@ function Setup() {
     <div className="card" id="medicines">
       <h3>Medicines and how Kaabil talks to her</h3>
       <div className="row">
-        <label>Name <input value={state.person.name} onChange={(e) => update((s) => setPerson(s, { name: e.target.value }))} /></label>
-        <label>How Kaabil addresses her <input value={state.person.address} lang={state.lang} onChange={(e) => update((s) => setPerson(s, { address: e.target.value }))} /></label>
+        <label>Name <input value={state.person.name} onChange={(e) => (online ? cloud.updateGroup({ personName: e.target.value }) : update((s) => setPerson(s, { name: e.target.value })))} /></label>
+        <label>How Kaabil addresses her <input value={state.person.address} lang={state.lang} onChange={(e) => (online ? cloud.updateGroup({ address: e.target.value }) : update((s) => setPerson(s, { address: e.target.value })))} /></label>
       </div>
       <label htmlFor="med">Type or dictate a medicine (for example “Metformin 500, 1-0-1”)</label>
       <div className="typed">
@@ -97,14 +98,14 @@ function Setup() {
                 onChange={(e) => setDraft({ ...draft, times: draft.times.map((x, j) => (j === i ? e.target.value : x)) })} />
             ))}
           </div>
-          <Btn tone="ink" label="Confirm and save" disabled={!timesValid} onClick={() => { update((s) => saveMedicine(s, draft)); setDraft(null); setLine(''); }} />
+          <Btn tone="ink" label="Confirm and save" disabled={!timesValid} onClick={() => { if (online) void cloud.addMedicine(draft); else update((s) => saveMedicine(s, draft)); setDraft(null); setLine(''); }} />
         </div>
       )}
       <ul className="plain" style={{ marginTop: 8 }}>
         {state.medicines.map((m) => (
           <li key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <span><b>{m.name} {m.strength}</b><br /><span className="small muted">{m.times.join(' · ')}</span></span>
-            <button type="button" className="mini danger" onClick={() => update((s) => removeMedicine(s, m.id))}>Remove</button>
+            <button type="button" className="mini danger" onClick={() => (online ? void cloud.removeMedicine(m.id) : update((s) => removeMedicine(s, m.id)))}>Remove</button>
           </li>
         ))}
         {state.medicines.length === 0 && <li className="muted">No medicines yet.</li>}
@@ -113,8 +114,12 @@ function Setup() {
   );
 }
 
-export function FamilyScreen({ openPerson, openSettings, openVoice }: { openPerson?: () => void; openSettings?: () => void; openVoice?: () => void }) {
-  const state = useAppState();
+export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount }: { openPerson?: () => void; openSettings?: () => void; openVoice?: () => void; openAccount?: () => void }) {
+  const local = useAppState();
+  const link = cloud.useCloud();
+  const view = cloud.familyView(link);
+  const state = view ?? local;
+  const ack = (id: string) => (view ? void cloud.acknowledgeAlert(id) : update((s) => acknowledge(s, id)));
   const extras = useExtras();
   const name = state.person.name || 'Amma';
   const slots = state.medicines.flatMap((m) => m.times.map((t) => ({ m, t, s: slotStatus(state, m.id, t) })));
@@ -132,6 +137,13 @@ export function FamilyScreen({ openPerson, openSettings, openVoice }: { openPers
         </div>
         {openSettings && <button type="button" className="mini" onClick={openSettings}>Settings</button>}
       </div>
+      <p className={`small ${view ? 'ok' : 'muted'}`} style={{ margin: '0 0 12px' }} role="status">
+        {view
+          ? `Live from the server · ${link.live === 'open' ? 'connected' : link.live} · ${link.group!.devices.length} phone(s) paired`
+          : 'Demo data on this browser only.'}{' '}
+        {openAccount && <button type="button" className="link-button" onClick={openAccount}>{view ? 'Account' : 'Sign in to see her real day'}</button>}
+      </p>
+      {link.error && <p className="notice" role="alert">{link.error}</p>}
 
       <div className="stats">
         <div className="stat"><span>Today</span><b>{answered} of {slots.length}</b><span>{due > answered ? `${due - answered} not answered` : 'answered'}</span></div>
@@ -153,7 +165,7 @@ export function FamilyScreen({ openPerson, openSettings, openVoice }: { openPers
 
           <div className="section-head">
             <p className="lbl">Alerts {openAlerts.length > 0 && <span className="badge">{openAlerts.length} new</span>}</p>
-            {openAlerts.length > 1 && <button type="button" className="mini" onClick={() => update((s) => openAlerts.reduce((acc, a) => acknowledge(acc, a.id), s))}>Acknowledge all</button>}
+            {openAlerts.length > 1 && <button type="button" className="mini" onClick={() => openAlerts.forEach((a) => ack(a.id))}>Acknowledge all</button>}
           </div>
           {state.alerts.length === 0 && <div className="card muted">No alerts.</div>}
           {[...state.alerts].reverse().map((a) => (
@@ -161,7 +173,7 @@ export function FamilyScreen({ openPerson, openSettings, openVoice }: { openPers
               <p className="eyebrow">{ALERT_TEXT[a.kind].eyebrow} · {fmtTime(a.atMs)}{a.acknowledged ? ' · acknowledged' : ''}</p>
               <b>{ALERT_TEXT[a.kind].title}</b>
               <p className="small muted">In-app: {a.delivery.inApp} · Push: {a.delivery.push}</p>
-              {!a.acknowledged && <div style={{ marginTop: 8 }}><button type="button" className="mini" onClick={() => update((s) => acknowledge(s, a.id))}>Acknowledge</button></div>}
+              {!a.acknowledged && <div style={{ marginTop: 8 }}><button type="button" className="mini" onClick={() => ack(a.id)}>Acknowledge</button></div>}
             </div>
           ))}
 
@@ -170,7 +182,7 @@ export function FamilyScreen({ openPerson, openSettings, openVoice }: { openPers
             {state.transcripts.slice(-10).map((t, i) => (
               <div key={i} className="event"><b>{fmtTime(t.atMs)}</b><span><span className="muted">{t.who === 'person' ? name : 'Kaabil'}:</span> {t.text}</span></div>
             ))}
-            {state.transcripts.length === 0 && <p className="muted small">Nothing yet. Text only; audio is never stored.</p>}
+            {state.transcripts.length === 0 && <p className="muted small">{view ? 'What she says stays on her phone. Doses and alerts come here.' : 'Nothing yet. Text only; audio is never stored.'}</p>}
           </div>
         </div>
 
@@ -191,13 +203,15 @@ export function FamilyScreen({ openPerson, openSettings, openVoice }: { openPers
 
           <div className="section-head"><p className="lbl">Do next</p></div>
           <div className="tiles">
-            {next && <button type="button" className="tile" onClick={() => { update((s) => jumpTo(s, next.t)); openPerson?.(); }}><b>Test a reminder</b><span>Jump to {next.t} and see her screen</span></button>}
+            {view
+              ? link.group!.devices.length > 0 && <button type="button" className="tile" onClick={() => void cloud.remindHerNow()}><b>Test a reminder</b><span>Her phone reminds her now</span></button>
+              : next && <button type="button" className="tile" onClick={() => { update((s) => jumpTo(s, next.t)); openPerson?.(); }}><b>Test a reminder</b><span>Jump to {next.t} and see her screen</span></button>}
             {openSettings && <button type="button" className="tile" onClick={openSettings}><b>Emergency card</b><span>{extras.card.bloodGroup ? 'Filled in' : 'Blood group missing'}</span></button>}
             {openVoice && <button type="button" className="tile" onClick={openVoice}><b>Voice check</b><span>Hear what she hears</span></button>}
             <a className="tile" href="#medicines" style={{ color: 'inherit', textDecoration: 'none' }}><b>+ Add a medicine</b><span>Type it the way the doctor wrote it</span></a>
           </div>
 
-          <div style={{ marginTop: 16 }}><Setup /></div>
+          <div style={{ marginTop: 16 }}><Setup state={state} /></div>
         </div>
       </div>
     </section>
