@@ -1,95 +1,172 @@
 import { useState } from 'react';
-import { dismiss112, getLanguage, hear, press, sos, ui } from '@kaabil/core';
+import { atTimeOfDay, dismiss112, getLanguage, hear, press, slotId, sos, ui } from '@kaabil/core';
 import { update, useAppState } from '../store';
+import { personTheme, telHref, useExtras } from '../extras';
 import { useVoiceLoop } from './useVoiceLoop';
+import { Btn, Mascot, MedPhoto, PhoneIcon } from './parts';
 
+/**
+ * The person's screen. One job at a time: start, then the current sentence and its answers,
+ * with SOS always visible. What the family ticked as hard reshapes it (see AD00 on the canvas).
+ */
 export function PersonScreen() {
   const state = useAppState();
+  const extras = useExtras();
   const voice = useVoiceLoop();
   const [typed, setTyped] = useState('');
   const language = getLanguage(state.lang);
   const words = language.buttonWords;
-  const stateWords = language.stateWords;
+  const needs = new Set(extras.needs);
+  const theme = personTheme(extras);
 
   const session = state.session;
+  const medicine = state.medicines.find((m) => m.id === session?.medicineId);
   const lastHeard = [...state.transcripts].reverse().find((t) => t.who === 'person');
   const lastSaid = state.outbox.at(-1);
-  const showButtons = !!session?.showButtons || voice.micMessage !== null;
+  const waiting = !!session && (session.phase === 'asked' || session.phase === 'confirming');
+  const confirming = session?.phase === 'confirming';
+  const showAnswers = waiting || !!session?.showButtons || voice.micMessage !== null || needs.has('speaking');
 
-  let stateWord = stateWords.ready;
-  if (voice.status === 'listening') stateWord = stateWords.listening;
-  else if (voice.status === 'speaking') stateWord = stateWords.thinking;
-  else if (session?.phase === 'logged') stateWord = stateWords.done;
+  let stateWord = language.stateWords.ready;
+  if (voice.status === 'listening') stateWord = language.stateWords.listening;
+  else if (voice.status === 'speaking') stateWord = language.stateWords.thinking;
+  else if (session?.phase === 'logged') stateWord = language.stateWords.done;
 
+  const act = (fn: Parameters<typeof update>[0]) => {
+    voice.interrupt();
+    update(fn);
+  };
+  const say = (text: string) => act((s) => hear(s, text, 'button'));
   const send = () => {
     if (typed.trim() === '') return;
-    voice.interrupt();
-    update((s) => hear(s, typed, 'voice'));
+    act((s) => hear(s, typed, 'voice'));
     setTyped('');
   };
 
+  const sosButton = (
+    <Btn tone="danger" label={ui(state.lang, 'sos')} sub="Say help, or tap" onClick={() => act(sos)} />
+  );
+
+  if (state.show112) {
+    const card = extras.card;
+    return (
+      <section className="person" data-theme={theme} aria-label="Person screen">
+        <div className="emergency" role="alert">
+          <span className="tag accent" style={{ alignSelf: 'flex-start', color: 'var(--ink)' }}>EMERGENCY</span>
+          <p className="state-word" style={{ fontSize: 34 }}>{lastSaid?.key === 'emergency' ? lastSaid.text : 'SOS'}</p>
+          <a className="call" href="tel:112"><b>112</b><span>Opens the dialler · you press call</span></a>
+          {card.showOnSos && (card.fullName || extras.contacts.length > 0) && (
+            <div className="e-card">
+              <p className="eyebrow">For a helper · read this if she cannot speak</p>
+              {card.fullName && <p className="title" style={{ fontSize: 22 }}>{card.fullName}{card.age && <span className="muted small"> · {card.age}</span>}</p>}
+              <div className="e-row"><span>Conditions</span><b>{card.conditions || 'Not recorded'}{card.conditions && <span> · as reported</span>}</b></div>
+              <div className="e-row"><span>Medicines</span><b>{state.medicines.map((m) => `${m.name} ${m.strength}`).join(', ') || 'None in her plan'}</b></div>
+              <div className="e-row"><span>Allergies</span><b>{card.allergies || 'None recorded'}</b></div>
+              <div className="e-row"><span>Blood group</span><b>{card.bloodGroup || 'Not recorded'}</b></div>
+              {extras.contacts.map((c) => (
+                <a key={c.phone} className="contact" href={telHref(c.phone)}>
+                  <span><b>{c.name}{c.relation && ` · ${c.relation}`}</b><span className="num" style={{ display: 'block' }}>{c.phone}</span></span>
+                  <span className="phone-dot"><PhoneIcon /></span>
+                </a>
+              ))}
+            </div>
+          )}
+          <p className="small" style={{ color: '#cfcfc8' }}>Kaabil does not diagnose. It does not call for you: the dialler opens and you press call.</p>
+          <Btn tone="outline" label="I am OK" sub={ui(state.lang, 'close')} onClick={() => update(dismiss112)} />
+        </div>
+      </section>
+    );
+  }
+
+  if (!voice.armed) {
+    return (
+      <section className="person" data-theme={theme} aria-label="Person screen">
+        <div className="person-head"><span className="eyebrow">{voice.armed ? (voice.status === 'listening' ? 'Mic on' : 'Kaabil') : 'Kaabil'}</span><span className="chip">{language.nativeName}</span></div>
+        <div className="person-center"><Mascot size={200} /></div>
+        <Btn label={words.start} sub={ui(state.lang, 'startHint')} onClick={voice.arm} lang={state.lang} />
+        <p className="muted small" style={{ textAlign: 'center' }}>{ui(state.lang, 'tryHint')}</p>
+        <p className="disclaimer person-bottom">{ui(state.lang, 'disclaimer')}</p>
+        <div className="dock">{sosButton}</div>
+      </section>
+    );
+  }
+
+  const todaySlots = needs.has('remembering') && medicine
+    ? medicine.times.map((t) => {
+        const id = slotId(medicine.id, state.clockMs, t);
+        const taken = state.doses.some((d) => d.slotId === id);
+        const now = session?.slotId === id;
+        return { t, word: taken ? '✓ Taken' : now ? '● Now' : atTimeOfDay(state.clockMs, t) > state.clockMs ? '○ Later' : '– Not taken' , now };
+      })
+    : [];
+
   return (
-    <section className="person" aria-label="Person screen">
-      {!voice.armed ? (
-        <button className="start-button" onClick={voice.arm}>
-          {words.start}
-          <span className="hint">{ui(state.lang, 'startHint')}</span>
-        </button>
+    <section className={`person ${needs.has('touch') ? 'big-targets' : ''}`} data-theme={theme} aria-label="Person screen">
+      <div className="person-head"><span className="eyebrow">{voice.armed ? (voice.status === 'listening' ? 'Mic on' : 'Kaabil') : 'Kaabil'}</span><span className="chip">{language.nativeName}</span></div>
+
+      {needs.has('reading') && medicine && waiting ? (
+        <div className="person-center"><MedPhoto big /><p className="muted">{medicine.name} {medicine.strength} · Kaabil does not check the pill</p></div>
       ) : (
-        <>
-          <p className="state-word" aria-live="polite">{stateWord}</p>
-          <button
-            className={`mic-circle ${voice.status}`}
-            onClick={voice.tapMic}
-            aria-label={ui(state.lang, 'speakAria')}
-          >
-            <span aria-hidden="true">🎤</span>
+        <div className="person-center">
+          <button type="button" onClick={voice.tapMic} aria-label={ui(state.lang, 'speakAria')} style={{ background: 'none', border: 0, padding: 0 }}>
+            <Mascot size={needs.has('hearing') ? 120 : 170} listening={voice.status === 'listening'} />
           </button>
-        </>
+          <p className="state-word" aria-live="polite">{stateWord}</p>
+        </div>
       )}
 
-      <div className="caption">
-        {lastSaid && <p className="said">{lastSaid.text}</p>}
-        {lastHeard && <p className="heard">“{lastHeard.text}”</p>}
-        {!lastSaid && !lastHeard && <p className="muted">{ui(state.lang, 'tryHint')}</p>}
+      {todaySlots.length > 0 && (
+        <div className="slots">
+          {todaySlots.map((s) => (
+            <div key={s.t} className={`slot ${s.now ? 'now' : ''}`}><span className="muted small">{medicine?.name}</span><b>{s.t}</b><span className="small">{s.word}</span></div>
+          ))}
+        </div>
+      )}
+
+      <div className={`say-card ${needs.has('hearing') ? 'caption' : ''}`} aria-live="polite">
+        <p className="eyebrow">{needs.has('hearing') ? 'Kaabil says · words stay until you answer' : 'Kaabil said'}</p>
+        <p className="said" lang={state.lang}>{lastSaid?.text ?? ui(state.lang, 'startHint')}</p>
+        {lastHeard && <p className="heard muted">“{lastHeard.text}”</p>}
       </div>
+
+      {waiting && !needs.has('speaking') && (
+        <div>
+          <p className="eyebrow">You can say</p>
+          <div className="you-can-say">
+            {[language.words.claim[0], language.words.later[0], language.words.repeat[0]].filter((w): w is string => !!w).map((w) => (
+              <button key={w} type="button" lang={state.lang} onClick={() => say(w)}>{w}</button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {voice.micMessage && <p className="notice" role="alert">{voice.micMessage}</p>}
-      {voice.armed && voice.voiceKind === 'web-speech' && !voice.hasVoice(state.lang) && (
-        <p className="notice">{ui(state.lang, 'noVoice')(language.name)}</p>
-      )}
+      {voice.voiceKind === 'web-speech' && !voice.hasVoice(state.lang) && <p className="notice">{ui(state.lang, 'noVoice')(language.name)}</p>}
 
-      {state.show112 && (
-        <div className="call112" role="alert">
-          <a className="big-button red" href="tel:112">112</a>
-          <button className="link-button" onClick={() => update(dismiss112)}>{ui(state.lang, 'close')}</button>
-        </div>
-      )}
-
-      {showButtons && (
-        <div className="yn" role="group" aria-label="Answer">
-          <button className="big-button yes" onClick={() => { voice.interrupt(); update((s) => press(s, 'yes')); }}>{words.yes}</button>
-          <button className="big-button no" onClick={() => { voice.interrupt(); update((s) => press(s, 'no')); }}>{words.no}</button>
-        </div>
-      )}
-
-      <div className="typed">
-        <label htmlFor="typed">{ui(state.lang, 'typedLabel')}</label>
-        <div className="row">
-          <input
-            id="typed"
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && send()}
-            placeholder={ui(state.lang, 'typedPlaceholder')}
-            lang={state.lang}
-          />
-          <button onClick={send}>{ui(state.lang, 'send')}</button>
-        </div>
+      <div className="person-bottom">
+        {!needs.has('touch') && (
+          <div className="typed">
+            <input aria-label={ui(state.lang, 'typedLabel')} value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder={ui(state.lang, 'typedLabel')} lang={state.lang} />
+            <button type="button" onClick={send}>{ui(state.lang, 'send')}</button>
+          </div>
+        )}
+        <p className="disclaimer">{ui(state.lang, 'disclaimer')}</p>
       </div>
-
-      <button className="big-button sos" onClick={() => { voice.interrupt(); update(sos); }}>{ui(state.lang, 'sos')}</button>
-      <footer className="disclaimer">{ui(state.lang, 'disclaimer')}</footer>
+      {/* A direct child of the section, so sticky can lift it over the whole screen. */}
+      <div className="dock">
+          {showAnswers && (
+            <div className="btn-row" role="group" aria-label="Answer">
+              <Btn tone="ok" label={words.yes} sub={confirming ? 'Yes, save it' : 'Yes, I took it'} onClick={() => act((s) => press(s, 'yes'))} lang={state.lang} />
+              {/* While asking, No already means "not yet" in the engine; "remembering" just names it so. */}
+              {needs.has('remembering') && !confirming && language.words.later[0] ? (
+                <Btn tone="outline" label={language.words.later[0]} sub="Not yet · in 10 min" onClick={() => act((s) => press(s, 'no'))} lang={state.lang} />
+              ) : (
+                <Btn tone="outline-danger" label={words.no} sub={confirming ? 'No, do not save' : 'Not yet'} onClick={() => act((s) => press(s, 'no'))} lang={state.lang} />
+              )}
+            </div>
+          )}
+          {sosButton}
+      </div>
     </section>
   );
 }

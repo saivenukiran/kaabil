@@ -1,58 +1,107 @@
-import { useState } from 'react';
-import { advance, fmtTime, jumpTo, LANGUAGES, setLang } from '@kaabil/core';
+import { useEffect, useState } from 'react';
+import { advance, fmtTime, getLanguage, jumpTo, LANGUAGES, setLang } from '@kaabil/core';
 import { FamilyScreen } from './ui/FamilyScreen';
 import { PersonScreen } from './ui/PersonScreen';
 import { Roadmap } from './ui/Roadmap';
 import { TestPanel } from './ui/TestPanel';
 import { VoiceCheck } from './ui/VoiceCheck';
+import { SettingsScreen } from './ui/SettingsScreen';
+import { Onboarding } from './ui/Onboarding';
+import { Icon } from './ui/parts';
 import { resetDemo, update, useAppState } from './store';
+import { resetExtras, useExtras } from './extras';
 
-type Tab = 'person' | 'family' | 'split' | 'tests' | 'voice' | 'roadmap';
+type Tab = 'person' | 'family' | 'settings' | 'split' | 'tests' | 'voice' | 'roadmap' | 'setup';
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'person', label: 'Person' },
-  { id: 'family', label: 'Family' },
+const MAIN: { id: Tab; label: string; icon: string }[] = [
+  { id: 'person', label: 'Amma', icon: 'person' },
+  { id: 'family', label: 'Family', icon: 'family' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
+];
+const MORE: { id: Tab; label: string }[] = [
   { id: 'split', label: 'Side by side' },
   { id: 'tests', label: 'Test panel' },
   { id: 'voice', label: 'Voice check' },
   { id: 'roadmap', label: 'Roadmap' },
+  { id: 'setup', label: 'Run setup again' },
 ];
+
+/** #family, #settings…: each view has a link a phone can bookmark or share. */
+function fromHash(): Tab | null {
+  const h = window.location.hash.slice(1);
+  return [...MAIN, ...MORE].some((t) => t.id === h) ? (h as Tab) : null;
+}
 
 export function App() {
   const state = useAppState();
-  const [tab, setTab] = useState<Tab>('person');
+  const extras = useExtras();
+  const [tab, setTab] = useState<Tab>(() => fromHash() ?? (extras.onboarded ? 'person' : 'setup'));
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    const onHash = () => setTab((t) => fromHash() ?? t);
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const go = (t: Tab) => {
+    setTab(t);
+    setMoreOpen(false);
+    window.history.replaceState(null, '', `#${t}`);
+    window.scrollTo({ top: 0 });
+  };
+  const name = state.person.name || 'Amma';
+  const label = (t: { id: Tab; label: string }) => (t.id === 'person' ? name : t.label);
 
   return (
     <div className="app">
       <header className="top">
-        <h1>Kaabil Hain Hum <span className="tag">prototype</span></h1>
-        <nav aria-label="Views">
-          {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>{t.label}</button>
-          ))}
-        </nav>
-        <div className="demo" role="group" aria-label="Demo controls">
-          <span className="clock" title="Demo clock">Demo clock {fmtTime(state.clockMs)}</span>
-          <button onClick={() => update((s) => advance(s, 1))}>Advance 1 min</button>
-          <button onClick={() => update((s) => advance(s, 10))}>Advance 10 min</button>
-          <button onClick={() => update((s) => jumpTo(s, '08:00'))}>Jump to 08:00</button>
-          <button onClick={() => update((s) => jumpTo(s, '21:00'))}>Jump to 21:00</button>
-          <button onClick={resetDemo}>Reset demo</button>
-          <span className="langs">
-            {LANGUAGES.map((l) => (
-              <button key={l.code} lang={l.code} className={state.lang === l.code ? 'active' : ''} onClick={() => update((s) => setLang(s, l.code))}>{l.nativeName}</button>
+        <div className="top-row">
+          <span className="brand">kaabil<small>PROTOTYPE</small></span>
+          <nav className="top-nav" aria-label="Views">
+            {[...MAIN, ...MORE].map((t) => (
+              <button key={t.id} type="button" className={`pill-btn ${tab === t.id ? 'active' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
             ))}
-          </span>
+          </nav>
+          <span className="clock" title="Demo clock">{fmtTime(state.clockMs)}</span>
         </div>
+        <details className="demo">
+          <summary>Demo controls and language{getLanguage(state.lang).review === 'draft' ? ' · draft language' : ''}</summary>
+          <div className="demo-body" role="group" aria-label="Demo controls">
+            <button type="button" className="pill-btn" onClick={() => update((s) => advance(s, 1))}>+1 min</button>
+            <button type="button" className="pill-btn" onClick={() => update((s) => advance(s, 10))}>+10 min</button>
+            <button type="button" className="pill-btn" onClick={() => update((s) => jumpTo(s, '08:00'))}>Jump to 08:00</button>
+            <button type="button" className="pill-btn" onClick={() => update((s) => jumpTo(s, '21:00'))}>Jump to 21:00</button>
+            <button type="button" className="pill-btn" onClick={() => { resetDemo(); resetExtras(); go('setup'); }}>Reset demo</button>
+          </div>
+          <div className="demo-body" role="group" aria-label="Language">
+            {LANGUAGES.map((l) => (
+              <button key={l.code} type="button" lang={l.code} className={`pill-btn ${state.lang === l.code ? 'active' : ''}`} onClick={() => update((s) => setLang(s, l.code))}>{l.nativeName}</button>
+            ))}
+          </div>
+          {getLanguage(state.lang).review === 'draft' && <p className="notice">This language is a draft and needs native-speaker review. Voice availability and accuracy vary by device.</p>}
+        </details>
       </header>
 
       <main className={tab === 'split' ? 'split' : ''}>
+        {tab === 'setup' && <Onboarding done={() => go('person')} />}
         {(tab === 'person' || tab === 'split') && <PersonScreen />}
-        {(tab === 'family' || tab === 'split') && <FamilyScreen />}
+        {(tab === 'family' || tab === 'split') && <FamilyScreen openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} />}
+        {tab === 'settings' && <SettingsScreen openFamily={() => go('family')} openVoice={() => go('voice')} openSetup={() => go('setup')} />}
         {tab === 'tests' && <TestPanel />}
         {tab === 'voice' && <VoiceCheck />}
         {tab === 'roadmap' && <Roadmap />}
       </main>
+
+      {moreOpen && (
+        <div className="more-sheet" role="menu" aria-label="More views">
+          {MORE.map((t) => <button key={t.id} type="button" role="menuitem" className="btn outline" style={{ minHeight: 56 }} onClick={() => go(t.id)}><b style={{ fontSize: 20 }}>{t.label}</b></button>)}
+        </div>
+      )}
+      <nav className="tabbar" aria-label="Views">
+        {MAIN.map((t) => (
+          <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}><Icon name={t.icon} />{label(t)}</button>
+        ))}
+        <button type="button" aria-expanded={moreOpen} aria-current={MORE.some((m) => m.id === tab) ? 'page' : undefined} onClick={() => setMoreOpen(!moreOpen)}><Icon name="more" />More</button>
+      </nav>
     </div>
   );
 }
