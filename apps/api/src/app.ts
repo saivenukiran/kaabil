@@ -42,7 +42,9 @@ export function createApp(d: Deps) {
   const clipLimit = bodyLimit({ maxSize: VOICE_MAX_BYTES, onError: tooBig });
   // Only a recording upload may be large.
   app.use('/api/care/*', (c, next) => (c.req.method === 'PUT' && /\/voice\/[^/]+$/.test(c.req.path) ? clipLimit(c, next) : jsonLimit(c, next)));
-  app.use('/api/device/*', bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json(body('too_large', 'That is too big'), 413) }));
+  app.use('/api/device/*', jsonLimit);
+  // Sign-in and sign-up bodies are tiny too. Without this, anyone could post megabytes at the password hasher.
+  app.use('/api/auth/*', jsonLimit);
   app.use('/api/*', async (c, next) => {
     await next();
     if (!c.res.headers.has('cache-control')) c.header('Cache-Control', 'no-store');
