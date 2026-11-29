@@ -97,7 +97,7 @@ See [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
 ## Licence
 
-All rights reserved. The code is public so it can be read and evaluated (for example by the hackathon judges), but it is not open source: please do not copy, modify, redistribute or host it, or train a model on it, without the authors' written consent. See [LICENSE](LICENSE).
+All rights reserved. The code is public so it can be read (for example by the hackathon judges), but it is not open source: please do not copy, modify, redistribute or host it, or train a model on it, without the authors' written consent. See [LICENSE](LICENSE).
 
 ## Privacy and security
 
