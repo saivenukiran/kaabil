@@ -72,7 +72,9 @@ const OK = z.object({ ok: z.literal(true) }).strict();
 
 export const ROUTES: RouteDoc[] = [
   // ---- system
-  { method: 'GET', path: '/api/health', area: 'system', auth: 'none', summary: 'Is the backend up?', response: { schema: HealthSchema }, status: 200 },
+  { method: 'GET', path: '/api/health', area: 'system', auth: 'none', summary: 'Is the backend up?',
+    description: 'Answers 200 only when the database answers too (it asks it a trivial question, waiting at most 2 seconds). The container health check uses it.',
+    response: { schema: HealthSchema }, status: 200, errors: [{ status: 503, when: 'The database is not answering (code `db_unavailable`)' }] },
 
   // ---- family: the account's view
   {
@@ -83,7 +85,8 @@ export const ROUTES: RouteDoc[] = [
     method: 'POST', path: '/api/care/groups', area: 'family', auth: 'session', summary: 'Create a care group for one person',
     description: 'The caller becomes its owner. A care group is one person and their family; every record belongs to exactly one. It is created through Better Auth\'s organization plugin, so roles and membership are the library\'s.',
     request: { schema: CreateGroupSchema, example: { personName: 'Amma', address: 'అమ్మ', lang: 'te', consent: { missedDose: true, emergency: true } } },
-    response: { schema: GroupSchema }, status: 201, errors: [E.noSession, E.badBody, E.badOrigin],
+    response: { schema: GroupSchema }, status: 201,
+    errors: [E.noSession, E.badBody, { status: 409, when: 'This person already looks after 10 care groups (code `too_many_groups`)' }, E.badOrigin],
   },
   {
     method: 'GET', path: '/api/care/groups/:id', area: 'family', auth: 'session', summary: 'One care group: person, language, consent, medicines, paired phones',
@@ -100,7 +103,7 @@ export const ROUTES: RouteDoc[] = [
     description: 'Send the typed line the family writes (`Metformin 500, 1-0-1`: morning, noon, night; or `OD`, `BD`, `TDS`) or the fields. A line is read by the same parser the app uses and is refused with a plain message if it cannot be read. A medicine with the same name (ignoring case) is updated, and answers 200 instead of 201. Phones get a `plan` event.',
     params: GROUP, request: { schema: MedicineInputSchema, example: { line: 'Metformin 500, 1-0-1' } },
     response: { schema: MedicineSchema }, status: 201,
-    errors: [E.noSession, E.notYours, { status: 400, when: 'The line cannot be read (code `invalid_medicine`, with the reason in `message`), or the body is invalid' }, E.badOrigin],
+    errors: [E.noSession, E.notYours, { status: 400, when: 'The line cannot be read (code `invalid_medicine`, with the reason in `message`), or the body is invalid' }, { status: 409, when: 'The group already has 60 medicines and this one is new (code `too_many_medicines`). Updating an existing medicine is always allowed' }, E.badOrigin],
   },
   {
     method: 'DELETE', path: '/api/care/groups/:id/medicines/:mid', area: 'family', auth: 'session', summary: 'Remove a medicine',
@@ -139,7 +142,7 @@ export const ROUTES: RouteDoc[] = [
     description: 'No other credential is needed: the code is the proof. The answer carries a long random device token, shown once; keep it on the phone and send it as `Authorization: Bearer <token>`. Only its hash is stored. A wrong, used or expired code all give the same 400, so a guess learns nothing. Limited to 10 tries a minute per address.',
     request: { schema: PairRequestSchema, example: { code: '12345678', deviceName: 'Amma phone' } },
     response: { schema: PairResponseSchema }, status: 201,
-    errors: [{ status: 400, when: 'The code is wrong, used or expired (code `invalid_code`), or the body is invalid' }, { status: 429, when: 'More than 10 tries a minute from this address' }],
+    errors: [{ status: 400, when: 'The code is wrong, used or expired (code `invalid_code`), or the body is invalid' }, { status: 409, when: 'The group already has 10 paired phones (code `too_many_phones`). The code is not used up: remove a phone and it works' }, { status: 429, when: 'More than 10 tries a minute from this address' }],
   },
   {
     method: 'GET', path: '/api/device/plan', area: 'phone', auth: 'device', summary: 'What the phone needs to run the dose dialogue: person, language, consent, medicines',
@@ -151,20 +154,22 @@ export const ROUTES: RouteDoc[] = [
     description: 'Idempotent: one record per slot. The first call answers 201 and tells the family live; a retry answers 200 with the same record and changes nothing. The medicine must be on the phone\'s plan and the slot must belong to it.',
     request: { schema: DoseInputSchema, example: { slotId: 'MEDICINE_ID|2026-11-28|08:00', medicineId: 'MEDICINE_ID', atMs: 1795800000000, via: 'voice' } },
     response: { schema: DoseSchema }, status: 201,
-    errors: [E.badToken, { status: 400, when: 'The medicine is not on this phone\'s plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), or the body is invalid' }, E.tooBig],
+    errors: [E.badToken, { status: 400, when: 'The medicine is not on this phone\'s plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), the time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid' }, E.tooBig],
   },
   {
     method: 'POST', path: '/api/device/alerts', area: 'phone', auth: 'device', summary: 'Raise an alert for the family',
     description: 'Kinds: `missed_dose`, `double_dose`, `emergency`. `missed_dose` and `emergency` are created only if the family consented; the answer says why not (`created: false`, `reason: no_consent`). A missed or repeated-dose alert is unique per slot (`reason: duplicate` on a retry); every emergency is recorded. Answers 201 when created, 200 otherwise.',
     request: { schema: AlertInputSchema, example: { kind: 'emergency', atMs: 1795800000000 } },
-    response: { schema: AlertResultSchema }, status: 201, errors: [E.badToken, E.badBody],
+    response: { schema: AlertResultSchema }, status: 201,
+    errors: [E.badToken, { status: 400, when: 'The time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid' }],
   },
 
   // ---- live
   {
     method: 'GET', path: '/api/care/groups/:id/events', area: 'live', auth: 'session', summary: 'Live events for the family: a server-sent-events stream',
     description: 'Each frame is `data: {json}` followed by a blank line. Types: `dose`, `alert`, `plan`, `device`, `voice`, `ping` (every 15 seconds). The server sends a `ping` the moment the stream opens. The stream closes at the next check if the session or the membership ends. Some proxies hold streams back (a Cloudflare quick tunnel does): then use the poll endpoint, or the client in `@kaabil/contract`, which switches by itself.',
-    params: GROUP, response: { raw: 'A stream of events (see `ServerEvent`)', contentType: 'text/event-stream' }, status: 200, errors: [E.noSession, E.notYours],
+    params: GROUP, response: { raw: 'A stream of events (see `ServerEvent`)', contentType: 'text/event-stream' }, status: 200,
+    errors: [E.noSession, E.notYours, { status: 429, when: '20 streams are already open for this family (code `too_many_streams`). The client retries by itself' }],
   },
   {
     method: 'GET', path: '/api/care/groups/:id/poll', area: 'live', auth: 'session', summary: 'The same events by long polling',
@@ -175,7 +180,8 @@ export const ROUTES: RouteDoc[] = [
   {
     method: 'GET', path: '/api/device/events', area: 'live', auth: 'device', summary: "Live events for the person's phone: a server-sent-events stream",
     description: 'Types: `plan` (the plan changed), `remind` (start a reminder now: from the developer console), `voice` (the family\'s recordings changed), `ping`. Send the device token in the `Authorization` header (so use `fetch`, not `EventSource`, which cannot set headers).',
-    response: { raw: 'A stream of events', contentType: 'text/event-stream' }, status: 200, errors: [E.badToken],
+    response: { raw: 'A stream of events', contentType: 'text/event-stream' }, status: 200,
+    errors: [E.badToken, { status: 429, when: '20 streams are already open for the phones of this group (code `too_many_streams`). The client retries by itself' }],
   },
   {
     method: 'GET', path: '/api/device/poll', area: 'live', auth: 'device', summary: "The phone's events by long polling",

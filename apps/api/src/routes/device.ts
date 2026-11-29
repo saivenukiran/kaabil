@@ -3,7 +3,7 @@
  * member types; after that the phone sends its device token. A device can only act for its own
  * group, and a revoked device is refused at once.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { AlertInputSchema, CallSignalSchema, DoseInputSchema, PairRequestSchema } from '@kaabil/contract';
@@ -12,6 +12,7 @@ import { createAlert } from '../alertsService';
 import { HttpError, parseBody, unauthorized } from '../http';
 import { deviceDto, doseDto, listMedicines, planFor } from '../repo';
 import { getIceServers } from '../iceServers';
+import { MAX_CLOCK_AHEAD_MS, MAX_PHONES_PER_GROUP, MAX_STREAMS_PER_GROUP } from '../limits';
 import { pollAnswer } from './poll';
 import { relaySignal } from './calls';
 import { bearer, newDeviceToken, newId, RateLimiter, sha256 } from '../security';
@@ -23,6 +24,10 @@ const { devices, pairingCodes, doseEvents } = schema;
 type Vars = { device: { id: string; groupId: string } };
 const PING_EVERY_MS = 15_000;
 const SEEN_EVERY_MS = 60_000;
+
+function notFarAhead(d: Deps, atMs: number): void {
+  if (atMs > d.now() + MAX_CLOCK_AHEAD_MS) throw new HttpError(400, 'invalid_time', 'That time is in the future. Check the date and time on the phone.');
+}
 
 export function deviceRoutes(d: Deps) {
   const app = new Hono<{ Variables: Vars }>();
@@ -43,6 +48,9 @@ export function deviceRoutes(d: Deps) {
         .where(and(eq(pairingCodes.codeHash, sha256(v.code)), isNull(pairingCodes.usedAt)))
         .returning();
       if (!code || code.expiresAt.getTime() < now.getTime()) return undefined;
+      // Throwing here undoes the update above, so a full group does not use up the code: it works again once a phone is removed.
+      const [phones] = await tx.select({ n: count() }).from(devices).where(and(eq(devices.groupId, code.groupId), isNull(devices.revokedAt)));
+      if ((phones?.n ?? 0) >= MAX_PHONES_PER_GROUP) throw new HttpError(409, 'too_many_phones', `Up to ${MAX_PHONES_PER_GROUP} phones can be paired. Remove one in the family app first.`);
       const id = newId();
       await tx.insert(devices).values({ id, groupId: code.groupId, name: v.deviceName, tokenHash: sha256(token) });
       return { id, groupId: code.groupId };
@@ -73,6 +81,7 @@ export function deviceRoutes(d: Deps) {
   app.post('/doses', async (c) => {
     const dev = c.get('device');
     const v = await parseBody(c, DoseInputSchema);
+    notFarAhead(d, v.atMs);
     const meds = await listMedicines(d.db, dev.groupId);
     if (!meds.some((m) => m.id === v.medicineId)) throw new HttpError(400, 'unknown_medicine', 'That medicine is not on this phone\'s plan');
     if (!v.slotId.startsWith(`${v.medicineId}|`)) throw new HttpError(400, 'invalid_slot', 'The slot does not belong to that medicine');
@@ -96,17 +105,23 @@ export function deviceRoutes(d: Deps) {
   app.post('/alerts', async (c) => {
     const dev = c.get('device');
     const v = await parseBody(c, AlertInputSchema);
+    notFarAhead(d, v.atMs);
     const r = await createAlert(d, dev.groupId, v, dev.id);
     return c.json(r, r.created ? 201 : 200);
   });
 
   app.get('/events', async (c) => {
     const dev = c.get('device');
+    const release = d.bus.reserveStream(dev.groupId, 'device', MAX_STREAMS_PER_GROUP);
+    if (!release) throw new HttpError(429, 'too_many_streams', 'Too many screens are open on this phone. Close one and try again.');
     c.header('Cache-Control', 'no-store');
     c.header('X-Accel-Buffering', 'no');
     return streamSSE(c, async (stream) => {
       const off = d.bus.subscribe(dev.groupId, 'device', (e) => void stream.writeSSE({ data: JSON.stringify(e) }));
-      stream.onAbort(off);
+      stream.onAbort(() => {
+        off();
+        release();
+      });
       try {
         while (!stream.aborted) {
           await stream.writeSSE({ data: JSON.stringify({ type: 'ping', at: d.now() }) });
@@ -116,6 +131,7 @@ export function deviceRoutes(d: Deps) {
         }
       } finally {
         off();
+        release();
       }
     });
   });

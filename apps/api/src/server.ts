@@ -9,6 +9,7 @@ import { createApp } from './app';
 import { createAuth } from './auth';
 import { Bus } from './bus';
 import { loadConfig } from './config';
+import { guardPool, installProcessGuards, makeShutdown, poolOptions } from './lifecycle';
 import { startSweep } from './sweep';
 
 const config = loadConfig();
@@ -16,19 +17,20 @@ const log = pino({ level: config.logLevel, redact: ['req.headers.authorization',
 
 // `pglite:<folder>` runs an in-process Postgres (see devLite.ts): local development without Docker only.
 const lite = config.databaseUrl.startsWith('pglite:') ? config.databaseUrl.slice('pglite:'.length) : null;
-const pool = lite === null ? new Pool({ connectionString: config.databaseUrl, max: 10 }) : null;
-const db = pool ? drizzle(pool, { schema }) : await liteDb(lite!);
+const pool = lite === null ? new Pool(poolOptions(config.databaseUrl)) : null;
+if (pool) guardPool(pool, log);
+const opened = pool ? { db: drizzle(pool, { schema }), close: () => pool.end() } : await liteDb(lite!);
+const db = opened.db;
 
 async function liteDb(dir: string) {
   const { PGlite } = await import('@electric-sql/pglite');
   const { drizzle: drizzleLite } = await import('drizzle-orm/pglite');
   const { migrate: migrateLite } = await import('drizzle-orm/pglite/migrator');
   const pg = new PGlite(dir || undefined);
-  // Close the files on Ctrl+C: a PGlite folder left open by a hard stop may not start again.
-  for (const sig of ['SIGINT', 'SIGTERM'] as const) process.once(sig, () => void pg.close().finally(() => process.exit(0)));
   const lit = drizzleLite(pg, { schema });
   await migrateLite(lit, { migrationsFolder });
-  return lit;
+  // makeShutdown closes it (on Ctrl+C too): a PGlite folder left open by a hard stop may not start again.
+  return { db: lit, close: () => pg.close() };
 }
 
 async function waitForDatabase(): Promise<void> {
@@ -52,6 +54,7 @@ log.info('migrations applied');
 const auth = createAuth({ db, secret: config.authSecret, baseUrl: config.baseUrl, trustedOrigins: config.trustedOrigins });
 const deps = { db, auth, bus: new Bus(), config, now: () => Date.now(), log };
 const app = createApp(deps);
-startSweep(deps);
+const stopSweep = startSweep(deps);
 
-serve({ fetch: app.fetch, port: config.port, hostname: '0.0.0.0' }, (i) => log.info({ port: i.port, devConsole: config.devConsole }, 'kaabil api listening'));
+const server = serve({ fetch: app.fetch, port: config.port, hostname: '0.0.0.0' }, (i) => log.info({ port: i.port, devConsole: config.devConsole }, 'kaabil api listening'));
+installProcessGuards(process, log, makeShutdown({ server, pool: { end: opened.close }, stopSweep, log, exit: (code) => process.exit(code) }));

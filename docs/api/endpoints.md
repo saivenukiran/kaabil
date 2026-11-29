@@ -62,12 +62,20 @@ Family sign-in is [Better Auth](https://better-auth.com), mounted under `/api/au
 
 Who may call it: anyone.
 
+Answers 200 only when the database answers too (it asks it a trivial question, waiting at most 2 seconds). The container health check uses it.
+
 Success: **200**
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `ok` | true | yes |  |
 | `version` | string | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 503 | The database is not answering (code `db_unavailable`) |
 
 With curl
 
@@ -182,6 +190,7 @@ Errors
 |---|---|
 | 401 | There is no signed-in session |
 | 400 | The body is not valid JSON or does not match the schema (unknown fields are refused) |
+| 409 | This person already looks after 10 care groups (code `too_many_groups`) |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
 
 With curl
@@ -379,6 +388,7 @@ Errors
 | 401 | There is no signed-in session |
 | 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
 | 400 | The line cannot be read (code `invalid_medicine`, with the reason in `message`), or the body is invalid |
+| 409 | The group already has 60 medicines and this one is new (code `too_many_medicines`). Updating an existing medicine is always allowed |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
 
 With curl
@@ -697,6 +707,7 @@ Errors
 | Status | When |
 |---|---|
 | 400 | The code is wrong, used or expired (code `invalid_code`), or the body is invalid |
+| 409 | The group already has 10 paired phones (code `too_many_phones`). The code is not used up: remove a phone and it works |
 | 429 | More than 10 tries a minute from this address |
 
 With curl
@@ -799,7 +810,7 @@ Errors
 | Status | When |
 |---|---|
 | 401 | The device token is missing, malformed, revoked or unknown |
-| 400 | The medicine is not on this phone's plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), or the body is invalid |
+| 400 | The medicine is not on this phone's plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), the time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid |
 | 413 | The body is larger than allowed |
 
 With curl
@@ -875,7 +886,7 @@ Errors
 | Status | When |
 |---|---|
 | 401 | The device token is missing, malformed, revoked or unknown |
-| 400 | The body is not valid JSON or does not match the schema (unknown fields are refused) |
+| 400 | The time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid |
 
 With curl
 
@@ -915,6 +926,7 @@ Errors
 |---|---|
 | 401 | There is no signed-in session |
 | 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
+| 429 | 20 streams are already open for this family (code `too_many_streams`). The client retries by itself |
 
 With curl
 
@@ -994,6 +1006,7 @@ Errors
 | Status | When |
 |---|---|
 | 401 | The device token is missing, malformed, revoked or unknown |
+| 429 | 20 streams are already open for the phones of this group (code `too_many_streams`). The client retries by itself |
 
 With curl
 

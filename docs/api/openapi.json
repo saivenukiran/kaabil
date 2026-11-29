@@ -47,6 +47,7 @@
           "system"
         ],
         "summary": "Is the backend up?",
+        "description": "Answers 200 only when the database answers too (it asks it a trivial question, waiting at most 2 seconds). The container health check uses it.",
         "operationId": "getApiHealth",
         "parameters": [],
         "responses": {
@@ -70,6 +71,16 @@
                     "version"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The database is not answering (code `db_unavailable`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -326,6 +337,16 @@
           },
           "403": {
             "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This person already looks after 10 care groups (code `too_many_groups`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -905,6 +926,16 @@
           },
           "404": {
             "description": "The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The group already has 60 medicines and this one is new (code `too_many_medicines`). Updating an existing medicine is always allowed",
             "content": {
               "application/json": {
                 "schema": {
@@ -1652,6 +1683,16 @@
               }
             }
           },
+          "409": {
+            "description": "The group already has 10 paired phones (code `too_many_phones`). The code is not used up: remove a phone and it works",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "More than 10 tries a minute from this address",
             "content": {
@@ -1881,7 +1922,7 @@
             }
           },
           "400": {
-            "description": "The medicine is not on this phone's plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), or the body is invalid",
+            "description": "The medicine is not on this phone's plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), the time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid",
             "content": {
               "application/json": {
                 "schema": {
@@ -2141,7 +2182,7 @@
             }
           },
           "400": {
-            "description": "The body is not valid JSON or does not match the schema (unknown fields are refused)",
+            "description": "The time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid",
             "content": {
               "application/json": {
                 "schema": {
@@ -2252,6 +2293,16 @@
           },
           "404": {
             "description": "The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "20 streams are already open for this family (code `too_many_streams`). The client retries by itself",
             "content": {
               "application/json": {
                 "schema": {
@@ -2922,6 +2973,16 @@
           },
           "401": {
             "description": "The device token is missing, malformed, revoked or unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "20 streams are already open for the phones of this group (code `too_many_streams`). The client retries by itself",
             "content": {
               "application/json": {
                 "schema": {

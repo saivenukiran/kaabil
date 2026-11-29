@@ -21,7 +21,7 @@ How Kaabil listens to the person, decides what they meant, and speaks to them, a
 | The microphone opens | 300 ms after Kaabil stops speaking, so it never hears itself (`speak` also stops listening) |
 | It waits for an answer | 6 seconds. After two silences or two unclear answers the large Yes and No buttons appear |
 | Needs | A secure page: `https` or `localhost`. On a plain `http://` address a phone blocks the microphone |
-| Where it works | Chrome on Android and on a computer is what we have used. Other browsers differ: some have no speech recognition or only part of it (iPhone Safari was not tested), and then the buttons and typing do the whole job |
+| Where it works | Chrome on a computer is what we have tested; Chrome on a phone is the target, and its first real-phone test is still to be done. Other browsers differ: some have no speech recognition or only part of it (iPhone Safari was not tested), and then the buttons and typing do the whole job |
 
 The turn loop that does speak, listen, decide is `createVoiceLoop` in `@kaabil/voice` (no framework; the React app has the same loop as a hook).
 
@@ -91,7 +91,7 @@ If it is added, the design is: browser recognition first, the cloud only after t
 | The microphone does nothing on a phone | The page is on a plain `http://` address. Use `https` (the Cloudflare address) or `localhost` |
 | The sentence appears but nothing is spoken | No voice for that language on the device (Telugu is often missing). Read it on screen, or have a family member record it |
 | "Tap to start" | Browsers allow sound only after a tap. Tap once |
-| Recognition does not work | This browser may not support it (use Chrome on Android), or the microphone was refused. Use the Yes and No buttons or type |
+| Recognition does not work | This browser may not support it (use Chrome, on a phone or a computer), or the microphone was refused. Use the Yes and No buttons or type |
 | A recording was refused | Check the consent box was ticked, the file is audio, it is under 1.5 MB and under 15 seconds, and the sentence still exists (a renamed medicine changes it) |
 | A recording stopped being played | Its sentence changed, so it was retired. Record the new sentence |
 | Live updates arrive late | A proxy is holding the stream back. The client switches to polling after three seconds by itself |

@@ -1,5 +1,5 @@
 /** Routes for the family, behind a Better Auth session. Every route checks that the caller belongs to the group in the path. */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { parseMedicineLine } from '@kaabil/core';
@@ -8,6 +8,7 @@ import { schema } from '@kaabil/db';
 import { allowedOrigins } from '../config';
 import { HttpError, notFound, parseBody, unauthorized } from '../http';
 import { getIceServers } from '../iceServers';
+import { MAX_GROUPS_PER_USER, MAX_MEDICINES_PER_GROUP, MAX_STREAMS_PER_GROUP } from '../limits';
 import { relaySignal } from './calls';
 import { alertDto, doseDto, groupDto, listAlerts, listDoses, medicineDto, requireMember } from '../repo';
 import { pollAnswer } from './poll';
@@ -54,6 +55,8 @@ export function careRoutes(d: Deps) {
   app.post('/groups', async (c) => {
     const u = c.get('user');
     const input = await parseBody(c, CreateGroupSchema);
+    const [mine] = await d.db.select({ n: count() }).from(member).where(eq(member.userId, u.id));
+    if ((mine?.n ?? 0) >= MAX_GROUPS_PER_USER) throw new HttpError(409, 'too_many_groups', `You can look after up to ${MAX_GROUPS_PER_USER} people`);
     const org = await d.auth.api.createOrganization({ body: { name: `${input.personName} family`, slug: `g-${newId().slice(0, 12)}` }, headers: c.req.raw.headers });
     if (!org?.id) throw new HttpError(500, 'group_failed', 'Could not create the group');
     try {
@@ -107,7 +110,10 @@ export function careRoutes(d: Deps) {
     } else {
       med = v;
     }
-    const existing = (await d.db.select().from(medicines).where(eq(medicines.groupId, id))).find((m) => m.name.toLowerCase() === med.name.toLowerCase());
+    const all = await d.db.select().from(medicines).where(eq(medicines.groupId, id));
+    const existing = all.find((m) => m.name.toLowerCase() === med.name.toLowerCase());
+    // Updating a medicine is always allowed; only a new one counts against the cap.
+    if (!existing && all.length >= MAX_MEDICINES_PER_GROUP) throw new HttpError(409, 'too_many_medicines', `A person can have up to ${MAX_MEDICINES_PER_GROUP} medicines. Remove one first.`);
     let row;
     if (existing) {
       [row] = await d.db.update(medicines).set({ strength: med.strength, times: med.times }).where(and(eq(medicines.id, existing.id), eq(medicines.groupId, id))).returning();
@@ -187,11 +193,16 @@ export function careRoutes(d: Deps) {
     const id = c.req.param('id');
     const u = c.get('user');
     await requireMember(d.db, u.id, id);
+    const release = d.bus.reserveStream(id, 'family', MAX_STREAMS_PER_GROUP);
+    if (!release) throw new HttpError(429, 'too_many_streams', 'Too many screens are open for this family. Close one and try again.');
     c.header('Cache-Control', 'no-store');
     c.header('X-Accel-Buffering', 'no');
     return streamSSE(c, async (stream) => {
       const off = d.bus.subscribe(id, 'family', (e) => void stream.writeSSE({ data: JSON.stringify(e) }));
-      stream.onAbort(off);
+      stream.onAbort(() => {
+        off();
+        release();
+      });
       try {
         while (!stream.aborted) {
           await stream.writeSSE({ data: JSON.stringify({ type: 'ping', at: d.now() }) });
@@ -202,6 +213,7 @@ export function careRoutes(d: Deps) {
         }
       } finally {
         off();
+        release();
       }
     });
   });
