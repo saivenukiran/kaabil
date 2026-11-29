@@ -50,7 +50,7 @@ db (Postgres 16, not published)
 | `routes/dev.ts`, `routes/consoleHtml.ts` | The developer console and "remind now" (only when `KAABIL_DEV_CONSOLE=1`) |
 | `repo.ts` | Database reads and the conversion of rows to contract objects. Every query is scoped by group |
 | `alertsService.ts` | The one place an alert is created: consent rules and uniqueness per slot |
-| `sweep.ts` | The server's own missed-dose check |
+| `sweep.ts` | The server's own missed-dose check. Each group is checked on its own (a group with bad data is logged and skipped, the others still get their alerts), and a round never starts while the last one is still running |
 | `voiceClips.ts` | Custom voice: which sentences can be recorded, validation, storage, retirement |
 | `bus.ts` | In-memory publish and subscribe, with the last 100 events of each group for polling |
 | `security.ts` | Hashing, pairing codes, device tokens, a rate limiter, the origin check |
