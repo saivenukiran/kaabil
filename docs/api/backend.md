@@ -130,6 +130,7 @@ pnpm seed                               # a fictional demo family and a pairing 
 | Limit | Effect |
 |---|---|
 | One server process | The event hub and the pairing rate limit are in memory; a restart closes streams (clients reconnect) |
+| The visitor's address comes from a header | The sign-in and pairing limits count by the address nginx passes in `X-Forwarded-For`. From a proxy on this machine or a private network (the tunnel's connector, Docker's gateway) nginx passes the first address the proxy reported; from anywhere else it passes the caller's own. So the published port must not be reachable from an untrusted network except through the Worker, or a caller on a private address could pick its own bucket |
 | No TLS inside compose | A public copy sits behind HTTPS (the Cloudflare Worker for testing, a VM for the demo) |
 | No push notifications | The family sees alerts live only while the app is open |
 | No backups, no server-side deletion of a whole care group | Before any real person's data |
