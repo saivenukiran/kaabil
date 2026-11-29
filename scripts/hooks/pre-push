@@ -92,6 +92,7 @@ step "5. Typecheck"; pnpm --silent typecheck || fail "typecheck failed"
 step "6. Unit tests"; pnpm --silent test || fail "tests failed"
 step "7. Production build"; pnpm --silent build || fail "build failed"
 step "7b. Numbers in the docs match the code"; node scripts/check-docs.mjs || fail "a number in the docs is out of date (see the lines above)"
+step "7c. The Flutter app speaks the same lines as packages/core"; pnpm --silent exec tsx scripts/gen-mobile-languages.ts --check || fail "run: pnpm exec tsx scripts/gen-mobile-languages.ts"
 
 step "8. Docker (compose file and image)"
 if [ "${KAABIL_SKIP_DOCKER:-}" = "1" ]; then
