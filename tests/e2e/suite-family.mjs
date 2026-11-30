@@ -201,12 +201,16 @@ export const FAMILY = [
     name: 'MS-03 A new message from the person shows as a number on the Family tab until the family opens it',
     tags: ['ui', 'mobile'],
     steps: [
-      go('/#person'),
+      go('/person/messages'),
       click('.person .messages .chips .chip:nth-child(2)'),
       click('.person .messages .med-line > button'),
       text('.tabbar .tab-badge', '1'),
       click('nav.tabbar button:nth-child(2)'),
       see(SECTION.family),
+      // Opening the family's Today page is not reading the message: the number stays until the Messages page is opened.
+      text('.tabbar .tab-badge', '1'),
+      click('.family-subnav a[href="/family/messages"]'),
+      see('.family .messages'),
       gone('.tabbar .tab-badge'),
     ],
   },

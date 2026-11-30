@@ -25,12 +25,14 @@ export function MessagesPanel({ side, other }: { side: Side; other: string }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLLIElement | null>(null);
+  const root = useRef<HTMLElement | null>(null);
   const shown = t.messages.slice(-8);
 
-  // Looking at the panel is reading it: the other side sees "seen".
+  // Looking at the panel is reading it: the other side sees "seen". A panel that is on the page but not shown (a phone shows one page
+  // at a time) has not been looked at, so it is checked after every render, not only when the count changes.
   useEffect(() => {
-    if (t.unread > 0 && document.visibilityState === 'visible') t.markRead();
-  }, [t.unread]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (t.unread > 0 && document.visibilityState === 'visible' && root.current?.offsetParent !== null) t.markRead();
+  });
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [t.messages.length]);
 
   const send = async () => {
@@ -42,7 +44,7 @@ export function MessagesPanel({ side, other }: { side: Side; other: string }) {
   };
 
   return (
-    <section className="messages card" aria-label="Messages">
+    <section className="messages card" aria-label="Messages" ref={root}>
       <div className="section-head">
         <h3>Messages {t.unread > 0 && <span className="badge">{t.unread} new</span>}</h3>
         <span className="small muted">{t.shared ? `Shared with ${other}` : 'This browser only (demo)'}</span>
