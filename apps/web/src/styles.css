@@ -587,3 +587,37 @@ a.mini { text-decoration: none; display: inline-flex; align-items: center; justi
   .card { box-shadow: none; break-inside: avoid; }
   main { padding: 0; max-width: none; animation: none; }
 }
+
+/* ---- Doop M25: the person's screen, eyes only ---- */
+.person:not([data-theme='dark']):not([data-theme='contrast']) {
+  background:
+    linear-gradient(to bottom, transparent 28%, var(--p-bg) 62%),
+    radial-gradient(ellipse at 13% 22%, #f7c4b5, transparent 60%),
+    radial-gradient(ellipse at 95% 8%, #b6e2ea, transparent 58%),
+    radial-gradient(ellipse at 70% 60%, #dfc6ef, transparent 58%),
+    #e9e1f3;
+}
+.eyes { width: min(300px, 82%); }
+.eyes .eye-art { width: 100%; height: auto; display: block; }
+.eyes .brows { stroke: #23334b; }
+.person[data-theme='dark'] .eyes .brows, .person[data-theme='contrast'] .eyes .brows { stroke: #f0e6fa; }
+.eyes .pupils { transform-origin: center; }
+.eyes.listening .pupils { animation: look 6s ease-in-out infinite; }
+@keyframes look { 0%, 100% { transform: translateX(0); } 45%, 55% { transform: translateX(3px); } }
+.state-word { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.bars { display: inline-flex; gap: 3px; align-items: center; }
+.bars i { width: 3px; border-radius: 10px; background: currentColor; height: 7px; animation: wave 3.2s ease-in-out infinite; }
+.bars i:nth-child(2) { height: 15px; animation-delay: .2s; }
+.bars i:nth-child(3) { height: 11px; animation-delay: .4s; }
+@keyframes wave { 0%, 100% { transform: scaleY(.7); } 50% { transform: scaleY(1); } }
+.mic-control { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 0; background: transparent; color: var(--p-ink); border-radius: 18px; font-weight: 700; font-size: var(--t-small); }
+.mic-control:hover { background: color-mix(in srgb, var(--p-surface) 70%, transparent); }
+.chat { max-height: 34dvh; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; -ms-overflow-style: none; display: flex; flex-direction: column; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px); mask-image: linear-gradient(to bottom, transparent, #000 24px); }
+.chat::-webkit-scrollbar { display: none; }
+.chat:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.chat-in { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 24px; }
+.msg { max-width: 88%; color: var(--p-muted); align-self: flex-start; }
+.msg p { margin: 0; font-family: var(--display); font-size: 22px; font-weight: 600; line-height: 1.4; }
+.msg.me { align-self: flex-end; text-align: right; background: var(--lavender); color: var(--ink); padding: 8px 14px; border-radius: 18px 18px 4px 18px; }
+.chat .say-card:not(.caption) { background: none; border: 0; padding: 4px 0 0; }
+@media (prefers-reduced-motion: reduce) { .eyes .pupils, .bars i { animation: none; } }
