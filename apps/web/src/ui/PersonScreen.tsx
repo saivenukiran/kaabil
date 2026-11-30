@@ -11,6 +11,8 @@ import { PersonHome } from './PersonHome';
 import { MessagesPanel } from './MessagesPanel';
 import { PersonSubNav } from './SubNav';
 
+const partOfDay = (hhmm: string) => (hhmm < '12:00' ? 'Morning' : hhmm < '17:00' ? 'Afternoon' : 'Evening');
+
 /**
  * The person's screen. One job at a time: start, then the current sentence and its answers,
  * with SOS always visible. What the family ticked as hard reshapes it (see AD00 on the canvas).
@@ -119,6 +121,16 @@ export function PersonScreen({ part = '' }: { part?: string }) {
         {/* The hint points at the demo clock: demo mode only, never on a paired phone (PR #33 UI-13). The brand label is gone from here: the top bar has it (UI-21). */}
         {!paired && extras.demo && <p className="muted small" style={{ textAlign: 'center' }}>{ui(state.lang, 'tryHint')}</p>}
         <PersonHome state={state} />
+        {extras.contacts.length > 0 && (
+          // Everyday actions (canvas M28): calling family first. The dialler opens; the person presses call.
+          <nav className="everyday" aria-label="Everyday actions">
+            {extras.contacts.map((c) => (
+              <a key={c.phone} className="tile" href={telHref(c.phone)}>
+                <PhoneIcon /><b>Call {c.name}</b><span>{c.relation ? `${c.relation} · ` : ''}opens the dialler</span>
+              </a>
+            ))}
+          </nav>
+        )}
         <div data-part="messages"><MessagesPanel side="person" other="your family" /></div>
         <div data-part="medicines"><PersonAddMedicine paired={paired} startOpen={state.medicines.length === 0} /></div>
         <p className="disclaimer person-bottom">{ui(state.lang, 'disclaimer')}</p>
@@ -126,6 +138,10 @@ export function PersonScreen({ part = '' }: { part?: string }) {
       </section>
     );
   }
+
+  // The alarm is the first ask of a dose; confirming and the rest keep the usual screen.
+  const alarmTime = session?.phase === 'asked' && medicine ? medicine.times.find((t) => slotId(medicine.id, state.clockMs, t) === session.slotId) : undefined;
+  const nextTime = alarmTime && medicine ? medicine.times.find((t) => t > alarmTime) : undefined;
 
   const todaySlots = needs.has('remembering') && medicine
     ? medicine.times.map((t) => {
@@ -142,7 +158,28 @@ export function PersonScreen({ part = '' }: { part?: string }) {
       <PersonSubNav part="" />
       <DemoGuide />
 
-      {needs.has('reading') && medicine && waiting ? (
+      {alarmTime && medicine ? (
+        // A scheduled reminder rings as an alarm (canvas M26): a small Kaabil, the time first, then the medicine.
+        <div className="alarm">
+          <div className="alarm-head">
+            <button type="button" onClick={voice.tapMic} aria-label={ui(state.lang, 'speakAria')} style={{ background: 'none', border: 0, padding: 0 }}>
+              <Mascot size={needs.has('hearing') ? 90 : 110} listening={voice.status === 'listening'} />
+            </button>
+            <div>
+              <p className="alarm-time" aria-label={`Medicine alarm, ${alarmTime}`}>{alarmTime}</p>
+              <p className="small muted"><b>{partOfDay(alarmTime)} dose · on schedule</b></p>
+            </div>
+          </div>
+          <div className="alarm-med">
+            <MedPhoto />
+            <div>
+              <p className="title" style={{ fontSize: 24 }}>{medicine.name}</p>
+              <p><b>{medicine.strength}</b></p>
+              <p className="small muted">Blue pack{nextTime ? ` · next at ${nextTime}` : ''} · Kaabil does not check the pill</p>
+            </div>
+          </div>
+        </div>
+      ) : needs.has('reading') && medicine && waiting ? (
         <div className="person-center"><MedPhoto big /><p className="muted">{medicine.name} {medicine.strength} · Kaabil does not check the pill</p></div>
       ) : (
         <div className="person-center">

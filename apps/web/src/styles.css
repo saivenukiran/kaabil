@@ -204,6 +204,17 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--lavender)
 .med-photo.big { width: 180px; height: 180px; border-width: 9px; border-radius: 30px; }
 .med-word { display: inline-block; margin-top: -14px; position: relative; background: var(--med-blue); color: #fff; border: 1.5px solid #fff; border-radius: 999px; padding: 1px 12px; font-size: 13px; font-weight: 700; letter-spacing: 1.2px; }
 .med-wrap { display: inline-flex; flex-direction: column; align-items: center; }
+.everyday { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.everyday .tile { display: flex; flex-direction: column; gap: 6px; min-height: 120px; padding: 14px; border-radius: 20px; background: var(--p-surface); border: 1.5px solid var(--p-line); color: var(--p-ink); text-decoration: none; }
+.everyday .tile svg { width: 30px; height: 30px; }
+.everyday .tile svg path { stroke: currentColor; }
+.everyday .tile b { font-family: var(--display); font-size: 21px; line-height: 1.15; }
+.everyday .tile span { font-size: 13px; color: var(--p-muted); font-weight: 600; }
+.alarm { display: flex; flex-direction: column; gap: 12px; }
+.alarm-head { display: flex; align-items: center; gap: 14px; }
+.alarm-time { font-family: var(--display); font-weight: 800; font-size: 60px; line-height: 1; margin: 0; }
+.alarm-med { display: flex; align-items: center; gap: 16px; background: var(--p-surface); border: 1.5px solid var(--p-line); border-radius: 22px; padding: 14px; }
+.alarm-med p { margin: 0; }
 .slots { display: flex; gap: 10px; }
 .slot { flex: 1; border: 1.5px solid var(--p-line); border-radius: var(--radius); padding: 10px 12px; background: var(--p-surface); }
 .slot.now { border: 2.5px solid currentColor; }

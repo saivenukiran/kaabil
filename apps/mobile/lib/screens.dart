@@ -611,8 +611,8 @@ class M02 extends StatelessWidget {
       content: [
         brandRow(),
         gap(12),
-        if (app.need('reading') && reminder)
-          Center(child: MedPhoto(colour: app.colour, size: 150))
+        // A scheduled reminder rings as an alarm (canvas M26): a small Kaabil, the time, and the medicine with its photo.
+        if (reminder) ...[alarmHead(speaking), gap(14), alarmMedicine(), gap(14)]
         else
           Center(
             child: Mascot(
@@ -621,15 +621,17 @@ class M02 extends StatelessWidget {
               size: app.need('hearing') ? 150 : 236,
             ),
           ),
-        gap(10),
-        Center(
-          child: Semantics(
-            liveRegion: true,
-            child: Text(speaking ? app.lang.thinking : app.lang.listening, style: display(_t(40), color: _fg, height: 1.3)),
+        if (!reminder) ...[
+          gap(10),
+          Center(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(speaking ? app.lang.thinking : app.lang.listening, style: display(_t(40), color: _fg, height: 1.3)),
+            ),
           ),
-        ),
-        Center(child: Text(speaking ? 'Speaking' : 'Listening', style: body(16, color: K.mutedDark))),
-        gap(16),
+          Center(child: Text(speaking ? 'Speaking' : 'Listening', style: body(16, color: K.mutedDark))),
+          gap(16),
+        ],
         if (app.need('remembering') && app.doses.isNotEmpty) ...[todaySlots(), gap(12)],
         saidCard(),
         voiceRow(),
@@ -645,20 +647,22 @@ class M02 extends StatelessWidget {
         ],
       ],
       bottom: [
-        // "Speaking clearly": the answers are always buttons.
-        if (app.need('speaking') && reminder) ...[
-          Row(children: [
-            Expanded(child: Btn(app.lang.yes, sub: 'I took it', tone: Tone.ok, onTap: () => app.hear(app.lang.claim), height: _btnH, size: _btnSize)),
-            const SizedBox(width: K.gap),
-            Expanded(child: Btn(app.lang.later, sub: 'Not yet', tone: Tone.outlineDark, onTap: () => app.hear(app.lang.later), height: _btnH, size: _btnSize)),
-          ]),
+        // The alarm always has its two answers as buttons (M26); saying them works too.
+        if (reminder) ...[
+          Btn(app.lang.claim, sub: 'I took it · Kaabil asks to confirm', tone: Tone.ok, onTap: () => app.hear(app.lang.claim), height: _btnH, size: _btnSize),
+          gap(12),
+          Btn(app.lang.later, sub: 'Later · reminds again in 10 min', tone: Tone.outlineDark, onTap: () => app.hear(app.lang.later), height: _btnH, size: _btnSize),
           gap(12),
         ],
-        Row(children: [
-          Expanded(child: Btn(app.lang.stop, sub: 'Stop', tone: Tone.outlineDark, onTap: app.stop, height: _btnH, size: _btnSize)),
-          const SizedBox(width: K.gap),
-          Expanded(child: sosButton()),
-        ]),
+        // On the alarm, Later already stops it; SOS gets the full width as on M26.
+        if (reminder)
+          sosButton()
+        else
+          Row(children: [
+            Expanded(child: Btn(app.lang.stop, sub: 'Stop', tone: Tone.outlineDark, onTap: app.stop, height: _btnH, size: _btnSize)),
+            const SizedBox(width: K.gap),
+            Expanded(child: sosButton()),
+          ]),
         footnote('Not a medical device'),
       ],
     );
@@ -721,6 +725,42 @@ class M03 extends StatelessWidget {
       ],
     );
   }
+}
+
+/// M26: a small Kaabil beside the alarm time, so the time is what she sees first.
+Widget alarmHead(bool speaking) => Row(children: [
+      Mascot(state: speaking ? MascotState.speaking : MascotState.listening, photo: app.photoFace, size: app.need('hearing') ? 90 : 110),
+      const SizedBox(width: 16),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Semantics(
+            label: 'Medicine alarm, ${app.due!.time}',
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text(app.due!.time, style: display(_t(56), color: _fg, height: 1.1))),
+          ),
+          Text('${slotWord(app.due!.time)} dose · on schedule', style: body(15, weight: FontWeight.w700, color: K.mutedDark)),
+          Text(speaking ? 'Speaking' : 'Listening', style: body(14, color: K.mutedDark)),
+        ]),
+      ),
+    ]);
+
+/// M26: the medicine as the family set it up: photo in its colour, name, and the next dose after this one.
+Widget alarmMedicine() {
+  final i = app.doses.indexOf(app.due!);
+  final next = i >= 0 && i + 1 < app.doses.length ? app.doses[i + 1].time : null;
+  return Container(
+    padding: const EdgeInsets.all(14),
+    decoration: box(fill: _contrast ? Colors.black : K.ground, border: _contrast ? K.white : K.ground),
+    child: Row(children: [
+      MedPhoto(colour: app.colour, size: app.need('reading') ? 110 : 96),
+      const SizedBox(width: 16),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(app.medName, style: display(_t(24), weight: FontWeight.w700, color: _contrast ? K.white : K.ink)),
+          Text('${app.colour.label} pack${next == null ? '' : ' · next at $next'}', style: body(15, color: _contrast ? K.mutedDark : K.muted)),
+        ]),
+      ),
+    ]),
+  );
 }
 
 /// What the voice is doing when it cannot do its part (no voice installed, not heard, no microphone),
