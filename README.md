@@ -2,7 +2,9 @@
 
 A voice-first companion for people who depend on family to operate their phone: elders, people with low vision or low literacy, and patients recovering from a stroke or living with diabetes. The person talks to the app, mostly in Telugu; a relative sees what happened on a family dashboard.
 
-This is the **Round 2 prototype**: one core flow that works end to end (medicine reminders and dose logging by voice), on a real backend: a family member signs in, pairs the person's phone with a one-time code, and sees doses and alerts arrive live. Everything else is a labelled placeholder. The full product is built at the finale.
+This is the **Round 2 prototype**, on a real backend. A family member signs in, pairs the person's phone with a one-time code, and sees doses, alerts, messages and the person's answers arrive live. Working today: medicine reminders and dose logging by voice, buttons or typing; everyday reminders (a walk, water, an appointment) that the person answers with Done or Not today; messages both ways; a weekly report; family roles; and a simple home for the person. Pill check, link guard, a daily check-in that Kaabil asks by itself, push alerts and cloud speech inside the screens are labelled placeholders. The full product is built at the finale.
+
+Try it with no install and no account: <https://kaabil.saivenukiran.workers.dev>.
 
 ## Run it
 
@@ -26,7 +28,7 @@ A phone only lets a page use the microphone on an HTTPS address, so for testing 
 
 ### The test console
 
-Until the app screens are connected to the backend, <http://localhost:8080/dev> is a plain developer page that drives the whole backend flow: sign up, create the care group, add `Metformin 500, 1-0-1`, make a pairing code, act as the person's phone (pair, log a dose, raise an alert), and watch the family side update live. It is switched on by `KAABIL_DEV_CONSOLE=1` (the default in this compose file) and must be off in any real deployment.
+<http://localhost:8080/dev> is a plain developer page that drives the whole backend flow: sign up, create the care group, add `Metformin 500, 1-0-1`, make a pairing code, act as the person's phone (pair, log a dose, raise an alert), and watch the family side update live. It is switched on by `KAABIL_DEV_CONSOLE=1` (the default in this compose file) and must be off in any real deployment.
 
 Check that it started and serves safely (needs Docker, or a running copy):
 
@@ -61,12 +63,17 @@ The **Test panel** tab runs 12 scripted scenarios and shows expected versus actu
 |---|---|
 | Medicine reminder, spoken confirmation, dose log | Works (Telugu, English) |
 | Yes/No decided by word rules, never by the speech model | Works, unit tested |
-| Sign-in, care group, pairing code, plan sync, doses, alerts and live events (backend) | Works and is tested; driven today by the test console at `/dev` |
-| The app screens on the backend | **Not connected yet**: the screens still keep their state in the browser; connecting them is the next step |
+| Sign-in, care group, pairing code, plan sync, doses, alerts and live events (backend) | Works and is tested; used by the app screens, the test page and the test console |
+| The app screens on the backend | Works: a signed-in family member and a paired phone share the plan, doses, alerts, messages and reminders live. With neither link the app is a local demo that keeps its state in the browser |
 | Missed-dose, repeated-dose and emergency alerts | Created by the dose dialogue and stored and streamed live by the backend; push notifications are not set up |
 | Family setup from text such as `Metformin 500, 1-0-1` | Works |
-| Pill check, daily check-in, link guard, send to family | Placeholders |
-| Cloud Indic speech, vision model | "Key not set" placeholders |
+| Everyday reminders (walk, water, meal, appointment, bill), My day, How I feel today | Works: Done or Not today, no alert. Not read aloud in the family's voice yet |
+| Messages between the family and the person, the weekly report, family roles and invitations | Works |
+| Family recordings of Kaabil's fixed sentences, played to the person | The backend works (stored with consent, deletable); the family records them on the test page `/test/` |
+| Voice and video calls | Work on the test page `/test/`; not in the app screens |
+| Android app (`apps/mobile`, Flutter) | Written and tested in Flutter; the widgets and the SOS button have not been run on a real phone |
+| Pill check, link guard, a daily check-in that Kaabil asks by itself | Placeholders |
+| Cloud speech to text (Sarvam) | Built on the server and tested with a real clip; the app screens do not call it yet. Text to speech and the vision model are "key not set" placeholders |
 | Nine more language packs | Data only, not reviewed by native speakers |
 | Adding a language | One file: see `packages/core/src/i18n/languages/README.md` |
 
@@ -78,12 +85,14 @@ The **Test panel** tab runs 12 scripted scenarios and shows expected versus actu
 | [docs/PRD.md](docs/PRD.md) | Problem, users, requirements, how we will know it works, what is not verified |
 | [docs/SPECS.md](docs/SPECS.md) | Architecture, the dose state machine, word rules, timings, tests, security |
 | [docs/fsd/](docs/fsd/README.md) | Functional specification: every feature with acceptance criteria, prototype vs finale vs later, security between the UI and the backend |
+| [docs/api/](docs/api/README.md) | The backend API: a guide, the generated reference for every endpoint (also as OpenAPI), how it is built and run |
+| [tests/e2e/](tests/e2e/README.md) | The browser test scripts (TestSutra) and how to run them |
 
 ## How it is built
 
 A [Turborepo](https://turborepo.dev) monorepo (pnpm workspaces): `apps/web` is the React app, `apps/api` is the backend, `packages/core` is the pure logic that any future app can reuse, `packages/contract` holds the request and response schemas and a typed client shared by the app and the API, and `packages/db` is the database schema and migrations. `apps/mobile` is a Flutter prototype of the mobile design, outside the pnpm workspace.
 
-- React 19, TypeScript (strict), Vite, Vitest for the app. The backend uses Hono, Better Auth (sign-in, sessions and the care-group roles; we do not write our own), Drizzle with Postgres, Zod and pino. The app screens still keep their state in the browser (`localStorage`) until they are connected to the backend.
+- React 19, TypeScript (strict), Vite, Vitest for the app. The backend uses Hono, Better Auth (sign-in, sessions and the care-group roles; we do not write our own), Drizzle with Postgres, Zod and pino. Without a sign-in or a paired phone the app keeps its state in the browser (`localStorage`) and works as a local demo; with them the server holds the plan, doses, alerts, messages and reminders.
 - `packages/core/src/dose/dialogue.ts` is a pure state machine for the dose conversation, with no clock, storage or speech in it. `packages/core/src/voice/words.ts` holds the Yes/No rules. Telugu negation is a verb ending, so the rules match endings such as `లేదు`, and any No beats any Yes.
 - All speech goes through one `SpeechPort` interface (Web Speech API in the browser, a scripted fake in tests).
 
