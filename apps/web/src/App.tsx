@@ -44,6 +44,7 @@ export function App() {
   const link = useCloud();
   const [tab, setTab] = useState<Tab>(() => currentTab() ?? (isPairedDevice() ? 'person' : 'welcome'));
   const [part, setPart] = useState(currentPart);
+  const [navKey, setNavKey] = useState(0); // counts moves made by tapping a tab or a link, so each one can start at the top
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false); // the "More" menu in the top bar (wide screens)
   const familyUnread = useThread('family').unread;
@@ -51,6 +52,7 @@ export function App() {
     pushTab(t, replace, p); // a new history entry, so the Back button returns here
     setTab(t);
     setPart(p);
+    setNavKey((k) => k + 1);
     setMenuOpen(false);
     setMoreOpen(false);
     window.scrollTo({ top: 0 });
@@ -103,6 +105,11 @@ export function App() {
     update(() => jumpTo(initialState(), '08:00'));
     go('person');
   };
+  // Every tab or link starts its screen at the top. This runs after the new screen has drawn, so nothing it does on arrival can leave the
+  // page halfway down. Back and Forward are not counted: the browser puts those back where they were.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [navKey]);
   // On a wide screen the whole view is on the page; a part in the address (/family/messages) says where to scroll to.
   useEffect(() => {
     if (part && window.matchMedia('(min-width: 900px)').matches) document.getElementById(part)?.scrollIntoView({ block: 'start' });
@@ -125,7 +132,7 @@ export function App() {
               <button key={t.id} type="button" className={`pill-btn ${tab === t.id ? 'active' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
             ))}
             <div className="more-menu">
-              <button type="button" className={`pill-btn ${MORE.some((m) => m.id === tab) ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>More <span aria-hidden="true">▾</span></button>
+              <button type="button" className={`pill-btn ${MORE.some((m) => m.id === tab) ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={menuOpen} aria-current={MORE.some((m) => m.id === tab) ? "page" : undefined} onClick={() => setMenuOpen(!menuOpen)}>More <span aria-hidden="true">▾</span></button>
               {menuOpen && (
                 <div className="more-pop" role="menu" aria-label="More views">
                   {MORE.map((t) => (

@@ -33,7 +33,12 @@ export function MessagesPanel({ side, other }: { side: Side; other: string }) {
   useEffect(() => {
     if (t.unread > 0 && document.visibilityState === 'visible' && root.current?.offsetParent !== null) t.markRead();
   });
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [t.messages.length]);
+  // Keep the newest message in view inside the list itself. scrollIntoView would move the whole page too, so opening a screen that
+  // holds this panel landed halfway down it.
+  useEffect(() => {
+    const list = end.current?.parentElement;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [t.messages.length]);
 
   const send = async () => {
     setBusy(true);

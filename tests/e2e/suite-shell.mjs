@@ -224,6 +224,23 @@ export const SHELL = [
     ],
   },
   {
+    name: 'RT-05 Every tab starts its screen at the top, never halfway down',
+    tags: ['ui', 'smoke'],
+    steps: [
+      go('/#family'),
+      { type: 'scroll', direction: 'down', amount: 900 },
+      js('window.scrollY > 200', true),
+      click(topNav('person')),
+      see(SECTION.person),
+      js('window.scrollY === 0', true),
+      { type: 'scroll', direction: 'down', amount: 900 },
+      click(topNav('family')),
+      see(SECTION.family),
+      js('window.scrollY === 0', true),
+      consoleClean(),
+    ],
+  },
+  {
     name: 'RT-04 An invitation link /invite/<id> opens the account page',
     tags: ['ui'],
     steps: [goPlain('/invite/abc123'), see(SECTION.account), js("location.pathname.startsWith('/invite/')", true), consoleClean()],
