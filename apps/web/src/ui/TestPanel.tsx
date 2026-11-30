@@ -16,6 +16,7 @@ export function TestPanel() {
 
   return (
     <section aria-label="Test panel">
+      <h2 className="title" style={{ marginBottom: 12 }}>Test panel</h2>
       <div className="card">
         <h3>Dose flow: expected versus actual</h3>
         <p className={passed === rows.length ? 'ok' : 'bad'}>{passed} of {rows.length} scenarios pass</p>

@@ -132,16 +132,16 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
     <section className="family" aria-label="Family dashboard">
       <div className="dash-head">
         <div style={{ flex: 1 }}>
-          <p className="eyebrow">{name} · today</p>
-          <h2 className="title">{name}'s day</h2>
+          <p className="eyebrow">{state.person.name ? `${name} · today` : 'Today'}</p>
+          <h2 className="title">{state.person.name ? `${name}'s day` : 'Today\'s doses'}</h2>
         </div>
         {openSettings && <button type="button" className="mini" onClick={openSettings}>Settings</button>}
       </div>
       <p className={`small ${view ? 'ok' : 'muted'}`} style={{ margin: '0 0 12px' }} role="status">
         {view
-          ? `Live from the server · ${link.live === 'open' ? 'connected' : link.live} · ${link.group!.devices.length} phone(s) paired`
-          : 'Demo data on this browser only.'}{' '}
-        {openAccount && <button type="button" className="link-button" onClick={openAccount}>{view ? 'Account' : 'Sign in to see the person’s day'}</button>}
+          ? `${cloud.liveWords(link.live)} · ${link.group!.devices.length === 1 ? '1 phone' : `${link.group!.devices.length} phones`} paired`
+          : 'Saved on this browser only. Sign in to share it with the family.'}{' '}
+        {openAccount && <button type="button" className="link-button" onClick={openAccount}>{view ? 'Account' : 'Sign in'}</button>}
       </p>
       {link.error && <p className="notice" role="alert">{link.error}</p>}
 

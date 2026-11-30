@@ -201,7 +201,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--lavender)
 /* Focus (Tab, or tapping into it) scrolls the typing box clear of the sticky dock and tab bar below (PR #33 UI-04). */
 .typed input, .typed button { scroll-margin-bottom: 300px; }
 /* The answers and SOS stay on screen while the rest scrolls (AC-UI-01-4), just above the tab bar on a phone. Its top edge and shadow say the page goes on underneath. */
-.dock { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--p-bg); padding: 8px 0 12px; margin: 0 -2px; border-top: 1.5px solid var(--line); box-shadow: 0 -10px 16px -10px rgba(35, 51, 75, .18); }
+.dock { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--p-bg, var(--ground)); padding: 8px 0 12px; margin: 0 -2px; border-top: 1.5px solid var(--line); box-shadow: 0 -10px 16px -10px rgba(35, 51, 75, .18); }
 @media (min-width: 900px) { .dock { bottom: 0; padding-bottom: 12px; } }
 .person.big-targets .btn { min-height: 96px; }
 .person.big-targets .btn b { font-size: calc(var(--t-button) + 6px); }

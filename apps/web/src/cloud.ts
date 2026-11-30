@@ -42,6 +42,10 @@ const set = (patch: Partial<Cloud>) => {
 export const useCloud = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => cloud);
 export const getCloud = () => cloud;
 
+/** The live link in plain words (PR #33 UI-17). */
+export const liveWords = (s: StreamStatus | 'off') =>
+  ({ open: 'Up to date', connecting: 'Connecting…', reconnecting: 'Reconnecting…', closed: 'Not connected', off: 'Not connected' })[s];
+
 export const client = createClient();
 
 const store = {

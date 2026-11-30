@@ -84,8 +84,8 @@ export function VoiceCheck() {
 
   return (
     <section aria-label="Voice check">
+      <h2 className="title" style={{ marginBottom: 12 }}>Voice check</h2>
       <div className="card">
-        <h3>Voice check</h3>
         <p>Open this page on the phone you want to test. It shows the voice Kaabil would use in each language and lets you hear every spoken line. The microphone test uses your browser's speech recognition, which may send audio to its maker. Nothing is stored or sent by Kaabil.</p>
         <table>
           <tbody>

@@ -105,14 +105,15 @@ export function Onboarding({ done }: { done: () => void }) {
         </>
       )}
 
-      <div className="btn-row" style={{ marginTop: 8 }}>
+      {/* Sticky like the answer dock, so Next is never hidden under the tab bar on a phone (PR #33 UI-19). */}
+      <div className="dock" style={{ marginTop: 8 }}><div className="btn-row">
         {step > 0 && <Btn tone="outline" label="Back" onClick={() => setStep(step - 1)} />}
         {step < 3 ? (
           <Btn tone="ink" label="Next" sub={STEPS[step + 1]} onClick={() => setStep(step + 1)} />
         ) : (
           <Btn tone="ink" label="Save and finish" sub={draft ? 'Saves the medicine above' : 'You can add medicines later'} onClick={finish} disabled={!!draft && !draft.times.every(isValidTime)} />
         )}
-      </div>
+      </div></div>
       <button type="button" className="link-button" onClick={() => { updateExtras((e) => ({ ...e, onboarded: true })); done(); }}>Skip setup for now</button>
     </section>
   );

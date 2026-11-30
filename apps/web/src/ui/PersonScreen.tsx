@@ -86,11 +86,11 @@ export function PersonScreen() {
   if (!voice.armed) {
     return (
       <section className="person" data-theme={theme} aria-label="Person screen">
-        <div className="person-head"><span className="eyebrow">{voice.armed ? (voice.status === 'listening' ? 'Mic on' : 'Kaabil') : 'Kaabil'}</span><span className="chip">{language.nativeName}</span></div>
+        <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
         <div className="person-center"><Mascot size={200} /></div>
         <Btn label={words.start} sub={ui(state.lang, 'startHint')} onClick={voice.arm} lang={state.lang} />
-        {/* The hint points at the demo clock, which a paired phone does not have (PR #33 UI-13). */}
-        {!paired && <p className="muted small" style={{ textAlign: 'center' }}>{ui(state.lang, 'tryHint')}</p>}
+        {/* The hint points at the demo clock: demo mode only, never on a paired phone (PR #33 UI-13). The brand label is gone from here: the top bar has it (UI-21). */}
+        {!paired && extras.demo && <p className="muted small" style={{ textAlign: 'center' }}>{ui(state.lang, 'tryHint')}</p>}
         <p className="disclaimer person-bottom">{ui(state.lang, 'disclaimer')}</p>
         <div className="dock">{sosButton}</div>
       </section>
@@ -108,7 +108,7 @@ export function PersonScreen() {
 
   return (
     <section className={`person ${needs.has('touch') ? 'big-targets' : ''}`} data-theme={theme} aria-label="Person screen">
-      <div className="person-head"><span className="eyebrow">{voice.armed ? (voice.status === 'listening' ? 'Mic on' : 'Kaabil') : 'Kaabil'}</span><span className="chip">{language.nativeName}</span></div>
+      <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
 
       {needs.has('reading') && medicine && waiting ? (
         <div className="person-center"><MedPhoto big /><p className="muted">{medicine.name} {medicine.strength} · Kaabil does not check the pill</p></div>
@@ -147,14 +147,17 @@ export function PersonScreen() {
       )}
 
       {voice.micMessage && <p className="notice" role="alert">{voice.micMessage}</p>}
-      {voice.voiceKind === 'web-speech' && !voice.hasVoice(state.lang) && <p className="notice">{ui(state.lang, 'noVoice')(language.name)}</p>}
+      {voice.voiceKind === 'web-speech' && !voice.hasVoice(state.lang) && <p className="notice">{ui(state.lang, 'noVoice')(language.nativeName)}</p>}
 
       <div className="person-bottom">
         {!needs.has('touch') && (
-          <div className="typed">
-            <input aria-label={ui(state.lang, 'typedLabel')} value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder={ui(state.lang, 'typedLabel')} lang={state.lang} />
-            <button type="button" onClick={send}>{ui(state.lang, 'send')}</button>
-          </div>
+          // A visible label, not a placeholder: the sentence is long in most languages and a placeholder was cut off (PR #33 UI-19).
+          <label className="small muted" lang={state.lang}>{ui(state.lang, 'typedLabel')}
+            <div className="typed">
+              <input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} lang={state.lang} />
+              <button type="button" onClick={send}>{ui(state.lang, 'send')}</button>
+            </div>
+          </label>
         )}
         <p className="disclaimer">{ui(state.lang, 'disclaimer')}</p>
       </div>

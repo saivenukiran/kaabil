@@ -20,19 +20,21 @@ const MAIN: { id: Tab; label: string; icon: string }[] = [
   { id: 'family', label: 'Family', icon: 'family' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
-const MORE: { id: Tab; label: string }[] = [
+const MORE_ALL: { id: Tab; label: string }[] = [
   { id: 'account', label: 'Account and sync' },
   { id: 'split', label: 'Side by side' },
   { id: 'tests', label: 'Test panel' },
   { id: 'voice', label: 'Voice check' },
-  { id: 'roadmap', label: 'Roadmap' },
+  { id: 'roadmap', label: 'About this prototype' },
   { id: 'setup', label: 'Run setup again' },
 ];
+/** Developer and judge views: listed only in demo mode (PR #33 UI-15). Settings still links to Voice check. */
+const DEV_ONLY: Tab[] = ['split', 'tests', 'voice'];
 
 /** #family, #settings…: each view has a link a phone can bookmark or share. */
 function fromHash(): Tab | null {
   const h = window.location.hash.slice(1);
-  return [...MAIN, ...MORE].some((t) => t.id === h) ? (h as Tab) : null;
+  return [...MAIN, ...MORE_ALL].some((t) => t.id === h) ? (h as Tab) : null;
 }
 
 export function App() {
@@ -53,21 +55,23 @@ export function App() {
     window.scrollTo({ top: 0 });
   };
   const name = state.person.name || 'Person';
+  const MORE = MORE_ALL.filter((t) => extras.demo || !DEV_ONLY.includes(t.id));
   const label = (t: { id: Tab; label: string }) => (t.id === 'person' ? name : t.label);
 
   return (
     <div className="app">
       <header className="top">
         <div className="top-row">
-          <span className="brand">kaabil<small>PROTOTYPE</small></span>
+          <span className="brand">kaabil{extras.demo && <small>PROTOTYPE</small>}</span>
           <nav className="top-nav" aria-label="Views">
             {[...MAIN, ...MORE].map((t) => (
               <button key={t.id} type="button" className={`pill-btn ${tab === t.id ? 'active' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
             ))}
           </nav>
-          <span className="clock" title="Demo clock">{fmtTime(state.clockMs)}</span>
+          {extras.demo && <span className="clock" title="Demo clock">{fmtTime(state.clockMs)}</span>}
         </div>
-        <details className="demo">
+        {/* Test material, off for real use: ?demo or the switch on About this prototype turns it on (PR #33 UI-14, UI-21). */}
+        {extras.demo && <details className="demo">
           <summary>Demo controls and language{getLanguage(state.lang).review === 'draft' ? ' · draft language' : ''}</summary>
           {link.paired && <p className="notice">This browser is paired as the person's device: it runs on the real clock and the plan comes from the server.</p>}
           <div className="demo-body" role="group" aria-label="Demo controls" hidden={!!link.paired}>
@@ -83,12 +87,12 @@ export function App() {
             ))}
           </div>
           {getLanguage(state.lang).review === 'draft' && <p className="notice">This language is a draft and needs native-speaker review. Voice availability and accuracy vary by device.</p>}
-        </details>
+        </details>}
       </header>
 
       <main className={tab === 'split' ? 'split' : ''}>
         {/* One page title per view for screen readers (PR #33 UI-02); the screens keep their visible h2s. */}
-        <h1 className="sr-only">Kaabil · {tab === 'person' ? `${name}'s screen` : tab === 'setup' ? 'Setup' : [...MAIN, ...MORE].find((t) => t.id === tab)?.label}</h1>
+        <h1 className="sr-only">Kaabil · {tab === 'person' ? `${name}'s screen` : tab === 'setup' ? 'Setup' : [...MAIN, ...MORE_ALL].find((t) => t.id === tab)?.label}</h1>
         {tab === 'setup' && <Onboarding done={() => go('person')} />}
         {(tab === 'person' || tab === 'split') && <PersonScreen />}
         {(tab === 'family' || tab === 'split') && <FamilyScreen openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} openAccount={() => go('account')} />}
@@ -108,7 +112,7 @@ export function App() {
         {MAIN.map((t) => (
           <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}><Icon name={t.icon} />{label(t)}</button>
         ))}
-        <button type="button" aria-expanded={moreOpen} aria-current={MORE.some((m) => m.id === tab) ? 'page' : undefined} onClick={() => setMoreOpen(!moreOpen)}><Icon name="more" />More</button>
+        <button type="button" aria-expanded={moreOpen} aria-current={MORE_ALL.some((m) => m.id === tab) ? 'page' : undefined} onClick={() => setMoreOpen(!moreOpen)}><Icon name="more" />More</button>
       </nav>
     </div>
   );
