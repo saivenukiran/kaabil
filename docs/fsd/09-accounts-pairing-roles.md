@@ -33,7 +33,7 @@ Release P has no accounts: one browser holds everything. Release F adds a server
 | AC-AUTH-01-3 | Five wrong codes in a row | the sixth attempt | sign-in is slowed or locked for that email and address for a period, and the real owner is told |
 | AC-AUTH-01-4 | An email that has no account | sign-in is requested | the answer is the same as for one that has (no account probing) |
 
-### FR-AUTH-02 Sessions — cookie session and sign-out built (backend); the devices and sessions page is not built
+### FR-AUTH-02 Sessions — built: cookie session, sign-out, and the sessions list in Account and sync (each sign-in with first and last use, sign out one or every other). Paired phones are listed on the same screen. Tests: `apps/api/test/accounts.test.ts`
 
 | AC | Given | When | Then |
 |---|---|---|---|
@@ -42,7 +42,7 @@ Release P has no accounts: one browser holds everything. Release F adds a server
 | AC-AUTH-02-3 | The family views "devices and sessions" | the page opens | each session and paired phone is listed with last-used time, and can be revoked |
 | AC-AUTH-02-4 | A session is revoked | the next request from it | it is refused within one minute |
 
-### FR-AUTH-03 Care group and roles — built (backend): roles owner and member; the viewer role is not built
+### FR-AUTH-03 Care group and roles — built: roles owner, member and viewer (Better Auth's organization plugin, `apps/api/src/auth.ts`); a viewer's changes are refused by the server and hidden on the family screen
 
 | AC | Given | When | Then |
 |---|---|---|---|
@@ -51,7 +51,7 @@ Release P has no accounts: one browser holds everything. Release F adds a server
 | AC-AUTH-03-3 | A member of group X requests a record of group Y by id | the request arrives | 404 (not 403, so existence is not revealed) |
 | AC-AUTH-03-4 | The last owner | tries to leave | refused until another owner is named or the group is deleted |
 
-### FR-AUTH-04 Invite a family member — F
+### FR-AUTH-04 Invite a family member — partly built: invitations, roles and removal work through Better Auth's organization plugin; **no email is sent** (there is no email service yet), so the owner copies the link from Account and sync and sends it themselves. A removed member loses access to the group at once; their sessions are not revoked, because they may belong to other groups
 
 | AC | Given | When | Then |
 |---|---|---|---|
@@ -99,7 +99,7 @@ Release P has no accounts: one browser holds everything. Release F adds a server
 | AC-AUTH-08-1 | No API is configured | the app loads | it works as in P |
 | AC-AUTH-08-2 | The API is unreachable | a dose is logged | it is kept on the phone and sent later (FR-DOSE-10) |
 
-### FR-AUTH-09 Leave and delete the account — F
+### FR-AUTH-09 Leave and delete the account — built: leave a group (the only owner is refused), delete the group (owner, after typing the person's name), delete the account (with the password; a group only that account belongs to goes with it; the only owner of a shared group is refused until someone else is owner)
 
 | AC | Given | When | Then |
 |---|---|---|---|
@@ -111,5 +111,6 @@ Release P has no accounts: one browser holds everything. Release F adds a server
 | Kind | How |
 |---|---|
 | Automated | API tests for each role against each endpoint; a test that every query is scoped by care group; code expiry and attempt limits |
+| Automated (accounts) | `apps/api/test/accounts.test.ts`: sessions without tokens, signing out one or the others, password change, invitation link (7 days, only the invited email, single use, cancel), viewer refused on every change, member cannot manage people, a group keeps an owner, removal, leaving, deleting the group and the account; `packages/contract/src/client.test.ts`: each client call's endpoint and body |
 | Security | Chapter 11's authorisation tests |
 | Manual | Pairing two real phones; a revoked phone |

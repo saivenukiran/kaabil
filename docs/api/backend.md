@@ -87,7 +87,7 @@ Set by environment variables. In `docker compose` the secrets are generated and 
 | Table | Holds | Notes |
 |---|---|---|
 | `user`, `session`, `account`, `verification` | Better Auth's | We do not edit them |
-| `organization`, `member`, `invitation` | Better Auth's organization plugin | The care group is an organization; roles `owner` and `member` |
+| `organization`, `member`, `invitation` | Better Auth's organization plugin | The care group is an organization; roles `owner`, `member` and `viewer` (`auth.ts`) |
 | `care_groups` | The person (name, how to address them), language, the two consents | Its id is the organization id |
 | `medicines` | Name, strength, times of day (`HH:MM`) | Created at a time the server clock gives, so the missed-dose check ignores slots from before it existed |
 | `devices` | A paired phone: name, **hash** of its token, last seen, revoked | |
@@ -106,6 +106,9 @@ Everything a family can reach carries the care group's id, and every query filte
 - **The missed-dose check** (`sweep.ts`): every minute, for every care group with missed-dose consent and a paired phone, every slot whose time is at least 22 minutes past and less than a day old with no dose and no alert raises one `missed_dose` alert, unless the medicine was created after that slot's time. The phone raises the same alert at 20 minutes; the unique key means only one exists.
 - **A recording** is saved only for a sentence Kaabil will say to this person, with the recorder's consent, an allowed audio type whose first bytes match, 200 bytes to 1.5 MB. It is retired (no longer offered or played) when its sentence changes.
 - **A pairing code** is eight digits, valid ten minutes, works once; a wrong, used and expired code give one identical answer.
+- **Roles** (docs/fsd/09). The **owner** manages people: invites, changes roles, removes, deletes the group. A **member** changes the care data (medicines, consent, pairing, acknowledging alerts). A **viewer** only reads: every change to a group's data answers 403 `read_only` (`requireEditor` in `repo.ts`). Better Auth's access control (`ROLES` in `auth.ts`) decides the people actions; our routes decide the care-data ones.
+- **Family accounts are Better Auth's own endpoints** under `/api/auth` (listed in `AUTH_ENDPOINTS`): change the password (other sessions are signed out), delete the account, invite by link (7 days, single use, only for the invited email; no email is sent), accept or decline, change roles, remove a member, leave, delete the group. The library already refuses an action that would leave a group without an owner. Deleting an account deletes any group only it belongs to; the only owner of a group others belong to is refused (`LAST_OWNER`).
+- **Sessions** are listed by our `GET /api/care/sessions`, without their tokens. Better Auth's own `/api/auth/list-sessions` is turned off, because its answer sends every session's token to the browser.
 
 ## Running, testing, changing
 
@@ -120,12 +123,23 @@ pnpm seed                               # a fictional demo family and a pairing 
 
 | Test | What it covers |
 |---|---|
+| `apps/api/test/accounts.test.ts` | Family accounts: sessions, password change, invitations, the three roles, leaving, deleting the group and the account (one test per acceptance criterion of docs/fsd/09) |
 | `apps/api/test/*.test.ts` | Auth and care groups, pairing, doses, alerts, live streams over real HTTP, long polling, the server's missed-dose check with a fake clock, custom voice, the developer console, the bus, configuration, security helpers |
 | `apps/api/test/routes.sync.test.ts` | **Every endpoint the server registers is documented, and every documented endpoint exists**; every protected endpoint answers 401 without credentials |
 | `packages/contract` | The schemas, the typed client, the event reader and its polling fallback, the route list |
 | `scripts/smoke.mjs` | The real flow through the real proxy, security headers, closed ports |
 
 **To add an endpoint:** write the route, add its entry to `packages/contract/src/routes.ts` (summary, who may call it, schemas, an example, the errors), add its client call to `CLIENT_CALLS`, run `pnpm exec tsx scripts/gen-api-docs.mjs`, and commit the regenerated files. The tests fail until all of these agree.
+
+### A hosted Postgres (Neon, Supabase, RDS…)
+
+Better Auth's tables live in the same Postgres as everything else, so any hosted Postgres works with no code change. Set `DATABASE_URL` to its connection string, with SSL on, for example Neon's:
+
+```bash
+DATABASE_URL='postgresql://<user>:<password>@<endpoint>.neon.tech/<database>?sslmode=require'
+```
+
+The API applies its migrations at start, Better Auth's tables included. Use the direct (not the `-pooler`) address if migrations ever stall; the pooled one suits the running API. Keep the string out of the repository: it is a secret.
 
 ## Known limits
 
