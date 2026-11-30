@@ -138,10 +138,10 @@ export const FAMILY = [
     name: 'FM-10 The shortcuts go where they say (${tile})',
     tags: ['ui'],
     each: [
-      { n: 2, tile: 'Emergency card', view: 'settings', label: 'Settings' },
-      { n: 3, tile: 'Voice check', view: 'voice', label: 'Voice check' },
+      { n: 2, tile: 'Emergency card', path: '/settings', label: 'Settings' },
+      { n: 3, tile: 'Voice check', path: '/voice-check', label: 'Voice check' },
     ],
-    steps: [go('/#family'), click('.tile:nth-child(${n})'), see('section[aria-label="${label}"]'), url_('${view}')],
+    steps: [go('/#family'), click('.tile:nth-child(${n})'), see('section[aria-label="${label}"]'), js("location.pathname === '${path}'", true)],
   },
   {
     name: 'FM-11 "Sign in to see her real day" opens Account and sync',
@@ -235,6 +235,17 @@ export const FAMILY = [
     ],
   },
   {
+    name: 'MS-06 Tapping the microphone in a text field always finishes and says what happened, never "Listening" for ever',
+    tags: ['ui', 'error'],
+    steps: [
+      go('/#family'),
+      click('#messages .mic'),
+      see('#messages .mic-note', { timeout_ms: 25000 }),
+      attr('#messages .mic', 'data-state', 'idle', { timeout_ms: 25000 }),
+      noText('#messages .mic-note', 'Listening'),
+    ],
+  },
+  {
     name: 'FM-20 A first-time family sees a getting-started checklist that points to each step',
     tags: ['ui', 'smoke'],
     steps: [
@@ -242,7 +253,7 @@ export const FAMILY = [
       see('.checklist'),
       text('.checklist', 'Getting started'),
       text('.checklist', 'of 6 done'),
-      click('.checklist a[href="#account"]'),
+      click('.checklist a[href="/account"]'),
       see(SECTION.account),
     ],
   },
@@ -265,10 +276,6 @@ export const FAMILY = [
     steps: [go('/#family'), click('.family .section-head .mini'), see(SECTION.report), click('.report .pill-btn'), see(SECTION.family)],
   },
 ];
-
-function url_(view) {
-  return { type: 'assert_url', expected: '#' + view, contains: true };
-}
 
 export const SETTINGS = [
   {

@@ -33,7 +33,7 @@ export function Landing({ returning, onTry, onOpen, onAccount, onDemo }: { retur
   return (
     <div className="landing">
       <header className="landing-top">
-        <a className="brand" href="#welcome" title="Back to the top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>kaabil</a>
+        <a className="brand" href="/" title="Back to the top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>kaabil</a>
         <nav className="landing-nav" aria-label="On this page">
           <a href="#how">How it works</a>
           <a href="#does">What it does</a>
