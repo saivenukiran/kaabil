@@ -44,6 +44,11 @@ fi
 [ "$FAILED" = "1" ] && exit 1
 if [ "${#RANGES[@]}" = "0" ]; then green "Nothing to check."; exit 0; fi
 
+# A commit that is already on origin/main cannot be changed by this push, so the author and trailer checks skip it. Without this, merging main
+# into a branch after a squash merge made on github.com (whose author is the account holder's own address) blocked every later push of that branch.
+NOTMAIN=""
+if git rev-parse --verify -q origin/main >/dev/null; then NOTMAIN="^origin/main"; fi
+
 # ---- 2. Inspect the commits and the diff ----------------------------------------
 SECRET_RE='ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|BEGIN [A-Z ]*PRIVATE KEY|(api[_-]?key|secret|token|password)["'"'"']? *[:=] *["'"'"'][^"'"'"']{8,}["'"'"']'
 EMAIL_RE='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
@@ -54,16 +59,16 @@ FORBIDDEN_FILE_RE='(^|/)\.env(\..*)?$|\.(pem|key|p12|pfx)$|/CLAUDE\.md$|(^|/)MEM
 
 for range in "${RANGES[@]}"; do
   step "Commits in $range"
-  git log --format='%h %an <%ae> | %s' "$range"
+  git log --format='%h %an <%ae> | %s' "$range" $NOTMAIN
 
   step "1. Author uses the GitHub noreply email (committer too, or GitHub's own merge address)"
   # A squash merge made on github.com has GitHub's own no-reply address as committer.
   # The author must still be a personal noreply address.
-  bad=$(git log --format='%h %ae %ce' "$range" | grep -viE '^[0-9a-f]+ [^ ]+@users\.noreply\.github\.com ([^ ]+@users\.noreply\.github\.com|noreply@github\.com)$' || true)
+  bad=$(git log --format='%h %ae %ce' "$range" $NOTMAIN | grep -viE '^[0-9a-f]+ [^ ]+@users\.noreply\.github\.com ([^ ]+@users\.noreply\.github\.com|noreply@github\.com)$' || true)
   [ -n "$bad" ] && { echo "$bad"; fail "a commit uses a real email. Set git config user.email to your <id>+<username>@users.noreply.github.com address and re-create the commit."; }
 
   step "2. No attribution trailers"
-  bad=$(git log --format=%B "$range" | grep -iE "$TRAILER_RE" || true)
+  bad=$(git log --format=%B "$range" $NOTMAIN | grep -iE "$TRAILER_RE" || true)
   [ -n "$bad" ] && { echo "$bad"; fail "commit message has an attribution trailer."; }
 
   step "3. No forbidden files (env files, keys, internal notes, build output)"

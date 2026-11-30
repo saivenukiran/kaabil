@@ -34,6 +34,11 @@ Start with the [guide](README.md) for conventions (errors, sign-in, live events)
 | POST | `/api/device/messages` | device | The person sends a message to the family |
 | POST | `/api/device/messages/read` | device | Mark the family's messages as read |
 | POST | `/api/device/medicines` | device | The person adds a medicine to their own list |
+| GET | `/api/care/groups/:id/reminders` | session | The everyday reminders and what the person answered in the last three days |
+| POST | `/api/care/groups/:id/reminders` | session | Add an everyday reminder |
+| DELETE | `/api/care/groups/:id/reminders/:rid` | session | Remove an everyday reminder |
+| GET | `/api/device/reminders` | device | The everyday reminders and the answers of the last three days |
+| POST | `/api/device/reminders/:rid/mark` | device | The person answers a reminder: Done, or Not today |
 | GET | `/api/care/groups/:id/events` | session | Live events for the family: a server-sent-events stream |
 | GET | `/api/care/groups/:id/poll` | session | The same events by long polling |
 | GET | `/api/device/events` | device | Live events for the person's phone: a server-sent-events stream |
@@ -957,6 +962,174 @@ With the typed client (`@kaabil/contract`)
 client.family.acknowledge(groupId, alertId)
 ```
 
+### `GET /api/care/groups/:id/reminders`
+
+**The everyday reminders and what the person answered in the last three days**
+
+Who may call it: a signed-in family member (session cookie).
+
+Everyday reminders are small things beyond medicines: a walk, water, a meal, an appointment, a bill. `marks` holds the person's answers (Done, or Not today) by reminder, local day and time; the screens show today's.
+
+Path parameters
+
+| Name | Meaning |
+|---|---|
+| `id` | The care group id: from POST /api/care/groups or GET /api/care/me |
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `reminders` | array of object | yes |  |
+| `reminders[].id` | string | yes |  |
+| `reminders[].title` | string | yes | 1 to 60 characters |
+| `reminders[].kind` | one of "walk", "water", "meal", "appointment", "bill", "other" | yes |  |
+| `reminders[].times` | array of string | yes | 1 to 6 items. each item: matches `^([01]\d|2[0-3]):[0-5]\d$` |
+| `reminders[].date` | string or null | yes |  |
+| `reminders[].note` | string | yes | up to 120 characters |
+| `marks` | array of object | yes |  |
+| `marks[].reminderId` | string | yes |  |
+| `marks[].day` | string | yes | matches `^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$` |
+| `marks[].time` | string | yes | matches `^([01]\d|2[0-3]):[0-5]\d$` |
+| `marks[].status` | one of "done", "skipped" | yes |  |
+| `marks[].at` | number | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | There is no signed-in session |
+| 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
+
+With curl
+
+```bash
+curl -s -b cookies.txt "$BASE/api/care/groups/$GROUP_ID/reminders"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.family.reminders(groupId)
+```
+
+### `POST /api/care/groups/:id/reminders`
+
+**Add an everyday reminder**
+
+Who may call it: a signed-in family member (session cookie).
+
+A title (up to 60 characters), a kind (`walk`, `water`, `meal`, `appointment`, `bill`, `other`), one to six times (`HH:MM`), an optional `date` (`YYYY-MM-DD`) for a one-off such as a doctor's visit (leave it out or null for every day) and an optional note (up to 120 characters). Phones get a `reminder` event. A group keeps up to 30.
+
+Path parameters
+
+| Name | Meaning |
+|---|---|
+| `id` | The care group id: from POST /api/care/groups or GET /api/care/me |
+
+Request body
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `title` | string | yes | 1 to 60 characters |
+| `kind` | one of "walk", "water", "meal", "appointment", "bill", "other" | yes |  |
+| `times` | array of string | yes | 1 to 6 items. each item: matches `^([01]\d|2[0-3]):[0-5]\d$` |
+| `date` | string or null | no |  |
+| `note` | string | no | up to 120 characters |
+
+Example
+
+```json
+{
+  "title": "Evening walk",
+  "kind": "walk",
+  "times": [
+    "17:00"
+  ],
+  "note": "15 minutes"
+}
+```
+
+Success: **201**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `title` | string | yes | 1 to 60 characters |
+| `kind` | one of "walk", "water", "meal", "appointment", "bill", "other" | yes |  |
+| `times` | array of string | yes | 1 to 6 items. each item: matches `^([01]\d|2[0-3]):[0-5]\d$` |
+| `date` | string or null | yes |  |
+| `note` | string | yes | up to 120 characters |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | There is no signed-in session |
+| 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
+| 400 | The body is not valid JSON or does not match the schema (unknown fields are refused) |
+| 409 | The group already has 30 reminders (code `too_many_reminders`) |
+| 429 | More than 20 changes in a minute from this person (`rate_limited`) |
+| 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
+
+With curl
+
+```bash
+curl -s -X POST -b cookies.txt -H "Origin: $BASE" -H "Content-Type: application/json" -d '{"title":"Evening walk","kind":"walk","times":["17:00"],"note":"15 minutes"}' "$BASE/api/care/groups/$GROUP_ID/reminders"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.family.addReminder(groupId, { title: 'Evening walk', kind: 'walk', times: ['17:00'] })
+```
+
+### `DELETE /api/care/groups/:id/reminders/:rid`
+
+**Remove an everyday reminder**
+
+Who may call it: a signed-in family member (session cookie).
+
+Its answers go with it. Phones get a `reminder` event.
+
+Path parameters
+
+| Name | Meaning |
+|---|---|
+| `id` | The care group id: from POST /api/care/groups or GET /api/care/me |
+| `rid` | The reminder id |
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `ok` | true | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | There is no signed-in session |
+| 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
+| 404 | No such reminder in this group |
+| 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
+
+With curl
+
+```bash
+curl -s -X DELETE -b cookies.txt -H "Origin: $BASE" "$BASE/api/care/groups/$GROUP_ID/reminders/$RID"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.family.removeReminder(groupId, reminderId)
+```
+
 ## The person's phone
 
 ### `POST /api/device/pair`
@@ -1368,6 +1541,113 @@ With the typed client (`@kaabil/contract`)
 client.device.addMedicine({ line })
 ```
 
+### `GET /api/device/reminders`
+
+**The everyday reminders and the answers of the last three days**
+
+Who may call it: the person's paired phone (`Authorization: Bearer <device token>`).
+
+The same list the family sees. The phone works out what is due from its own clock.
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `reminders` | array of object | yes |  |
+| `reminders[].id` | string | yes |  |
+| `reminders[].title` | string | yes | 1 to 60 characters |
+| `reminders[].kind` | one of "walk", "water", "meal", "appointment", "bill", "other" | yes |  |
+| `reminders[].times` | array of string | yes | 1 to 6 items. each item: matches `^([01]\d|2[0-3]):[0-5]\d$` |
+| `reminders[].date` | string or null | yes |  |
+| `reminders[].note` | string | yes | up to 120 characters |
+| `marks` | array of object | yes |  |
+| `marks[].reminderId` | string | yes |  |
+| `marks[].day` | string | yes | matches `^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$` |
+| `marks[].time` | string | yes | matches `^([01]\d|2[0-3]):[0-5]\d$` |
+| `marks[].status` | one of "done", "skipped" | yes |  |
+| `marks[].at` | number | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The device token is missing, malformed, revoked or unknown |
+
+With curl
+
+```bash
+curl -s -H "Authorization: Bearer $DEVICE_TOKEN" "$BASE/api/device/reminders"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.device.reminders()
+```
+
+### `POST /api/device/reminders/:rid/mark`
+
+**The person answers a reminder: Done, or Not today**
+
+Who may call it: the person's paired phone (`Authorization: Bearer <device token>`).
+
+One answer for each reminder, local day and time: answering again keeps the first answer and returns it (still 201 the first time, 200 after). The family sees it live as a `reminder` event. It raises no alert: Not today is a choice, never a problem. `day` must be within a day of the server's date.
+
+Path parameters
+
+| Name | Meaning |
+|---|---|
+| `rid` | The reminder id |
+
+Request body
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `day` | string | yes | matches `^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$` |
+| `time` | string | yes | matches `^([01]\d|2[0-3]):[0-5]\d$` |
+| `status` | one of "done", "skipped" | yes |  |
+
+Example
+
+```json
+{
+  "day": "2026-11-30",
+  "time": "17:00",
+  "status": "done"
+}
+```
+
+Success: **201**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `reminderId` | string | yes |  |
+| `day` | string | yes | matches `^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$` |
+| `time` | string | yes | matches `^([01]\d|2[0-3]):[0-5]\d$` |
+| `status` | one of "done", "skipped" | yes |  |
+| `at` | number | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The device token is missing, malformed, revoked or unknown |
+| 400 | The body is invalid, the time is not one of the reminder's times, or the day is not today (`invalid_mark`) |
+| 404 | No such reminder in this group |
+| 429 | More than 30 answers in a minute from this phone (`rate_limited`) |
+
+With curl
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $DEVICE_TOKEN" -H "Content-Type: application/json" -d '{"day":"2026-11-30","time":"17:00","status":"done"}' "$BASE/api/device/reminders/$RID/mark"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.device.markReminder(reminderId, { day, time, status: 'done' })
+```
+
 ## Live events: streams and long polling
 
 ### `GET /api/care/groups/:id/events`
@@ -1435,7 +1715,7 @@ Success: **200**
 |---|---|---|---|
 | `events` | array of object | yes |  |
 | `events[].id` | integer | yes | at least 0 |
-| `events[].event` | one of the events `dose`, `alert`, `plan`, `device`, `remind`, `voice`, `message`, `call`, `ping` | yes |  |
+| `events[].event` | one of the events `dose`, `alert`, `plan`, `device`, `remind`, `voice`, `message`, `reminder`, `call`, `ping` | yes |  |
 | `last` | integer | yes | at least 0 |
 
 Errors
@@ -1509,7 +1789,7 @@ Success: **200**
 |---|---|---|---|
 | `events` | array of object | yes |  |
 | `events[].id` | integer | yes | at least 0 |
-| `events[].event` | one of the events `dose`, `alert`, `plan`, `device`, `remind`, `voice`, `message`, `call`, `ping` | yes |  |
+| `events[].event` | one of the events `dose`, `alert`, `plan`, `device`, `remind`, `voice`, `message`, `reminder`, `call`, `ping` | yes |  |
 | `last` | integer | yes | at least 0 |
 
 Errors

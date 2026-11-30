@@ -727,7 +727,7 @@ class M03 extends StatelessWidget {
   }
 }
 
-/// M26: a small Kaabil beside the alarm time, so the time is what she sees first.
+/// M26: a small Kaabil beside the alarm time, so the time is what they see first.
 Widget alarmHead(bool speaking) => Row(children: [
       Mascot(state: speaking ? MascotState.speaking : MascotState.listening, photo: app.photoFace, size: app.need('hearing') ? 90 : 110),
       const SizedBox(width: 16),

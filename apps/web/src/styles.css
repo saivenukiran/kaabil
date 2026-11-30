@@ -716,10 +716,13 @@ html:has(.landing) { scroll-behavior: smooth; }
   .family:not([data-sub='messages']) [data-part='messages'] { display: none; }
   .family:not([data-sub='week']) [data-part='week'] { display: none; }
   .family:not([data-sub='medicines']) [data-part='medicines'] { display: none; }
+  .family:not([data-sub='everyday']) [data-part='everyday'] { display: none; }
 
   .person:not([data-sub]) [data-part] { display: none; }
   .person[data-sub] > :not(.person-head):not(.subnav):not([data-part]) { display: none; }
-  .person[data-sub='messages'] > [data-part='medicines'], .person[data-sub='medicines'] > [data-part='messages'] { display: none; }
+  /* A person page shows only its own part. */
+  .person[data-sub] > [data-part] { display: none; }
+  .person[data-sub='messages'] > [data-part='messages'], .person[data-sub='medicines'] > [data-part='medicines'], .person[data-sub='day'] > [data-part='day'], .person[data-sub='feeling'] > [data-part='feeling'] { display: block; }
 }
 
 /* ---- The footer, compact: the two founders as one row each, with icons ---- */
@@ -787,3 +790,71 @@ html:has(.landing) { scroll-behavior: smooth; }
 /* The eyes at full width on the person's screen: the Mascot drawing, no listening rings. */
 .eyes-hero { display: flex; justify-content: center; width: 100%; }
 .eyes-hero .ring { display: none; }
+
+/* ---- Everyday reminders (Doop M28 to M30) ---- */
+.home-tiles, .home-grid { display: none; }
+.kind-icon { flex: none; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--ok-soft); color: var(--ink); }
+.reminder-card { border-width: 2px; border-color: var(--ink); }
+.reminder-main { display: flex; gap: 14px; align-items: center; margin: 8px 0 14px; }
+.reminder-main .title { font-size: 30px; line-height: 1.15; }
+.reminder-card .btn-row { margin-top: 4px; }
+.person-day h3, .person-feeling h3 { margin: 12px 0 8px; }
+.day-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.day-item { border: 1.5px solid var(--line); border-radius: 16px; padding: 10px 12px; background: var(--surface); }
+.day-item.due { border-color: var(--ink); border-width: 2px; }
+.day-row { display: flex; align-items: center; gap: 12px; }
+.day-row > span:nth-child(2) { flex: 1; min-width: 0; }
+.day-row b { display: block; font-size: var(--t-body); }
+.day-row small { display: block; color: var(--muted); font-size: var(--t-caption); }
+.day-item .btn-row { margin-top: 10px; }
+.feel-grid { display: grid; gap: 12px; margin-bottom: 14px; }
+.feel-opt { min-height: 72px; text-align: left; padding: 10px 16px; border: 1.5px solid var(--outline); border-radius: var(--radius); background: var(--surface); font-family: var(--display); font-weight: 800; font-size: 22px; color: var(--ink); }
+.feel-opt.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.ok-note { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); font-weight: 700; }
+.ev-list { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+.ev-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); flex-wrap: wrap; }
+.ev-row .kind-icon { width: 44px; height: 44px; border-radius: 14px; }
+.ev-text { flex: 1; min-width: 140px; }
+.ev-text b { display: block; }
+.ev-text small { display: block; color: var(--muted); font-size: var(--t-caption); }
+.ev-empty { padding: 8px 2px; }
+.ev-form { display: grid; gap: 6px; margin-top: 8px; padding-top: 12px; border-top: 1.5px solid var(--lavender); }
+.ev-form h4 { margin: 0 0 4px; font-family: var(--display); font-size: 20px; }
+.ev-form .btn { margin-top: 8px; }
+.ev-times { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ev-time { display: inline-flex; gap: 6px; align-items: center; }
+.day-doses { margin-bottom: 4px; }
+@media (max-width: 899px) {
+  .home-tiles { display: block; margin: 4px 0 12px; }
+  .home-greet { display: grid; gap: 2px; margin-bottom: 12px; }
+  .home-greet b { font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1.2; }
+  .home-greet span { font-size: var(--t-small); font-weight: 700; color: var(--muted); }
+  .home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .home-tile { min-height: 136px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border-radius: 20px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; text-decoration: none; }
+  .home-tile b { font-family: var(--display); font-size: 21px; font-weight: 800; line-height: 1.15; }
+  .home-tile small { font-size: var(--t-caption); font-weight: 600; color: var(--muted); }
+  .home-tile.wide { grid-column: 1 / -1; min-height: 96px; }
+  .home-tile.off { background: var(--ground); border-style: dashed; color: var(--muted); }
+  .home-tile:active { transform: scale(.98); }
+}
+@media (min-width: 900px) { .day-doses { display: none; } }
+@media (prefers-reduced-motion: reduce) { .home-tile:active { transform: none; } }
+
+/* ---- Everyday reminders: layout fixes after a look on a phone ---- */
+.ev-form input[type='date'] { width: 100%; min-width: 0; padding: 12px 14px; min-height: 48px; border: 1.5px solid var(--outline); border-radius: 14px; background: var(--surface); font-size: var(--t-small); }
+.ev-row { flex-wrap: nowrap; }
+.ev-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.ev-text { min-width: 0; }
+.feel-opt { display: flex; align-items: center; gap: 12px; }
+@media (max-width: 899px) {
+  .family-subnav { gap: 2px; padding: 4px; }
+  .family-subnav a { padding: 0 4px; min-width: 0; font-size: var(--t-caption); }
+}
+
+/* ---- Landing: the "Beyond medicine" pair ---- */
+@media (min-width: 900px) { .landing-pair li { grid-column: span 3; } }
+.landing-pair li:nth-child(1) { background: linear-gradient(155deg, #e4f1e8, #eaf2f8); }
+.landing-pair li:nth-child(2) { background: linear-gradient(155deg, #f6e6ef, #efe7fa); }
+
+/* ---- Merge of PR #51 (alarm and Call tiles) with the home tiles: one set of Call tiles on each screen size ---- */
+@media (max-width: 899px) { .person > nav.everyday { display: none; } }

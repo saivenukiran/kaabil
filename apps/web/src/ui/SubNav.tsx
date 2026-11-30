@@ -3,6 +3,7 @@ import { useThread } from '../messages';
 const FAMILY_TABS = [
   { part: '', label: 'Today', href: '/family' },
   { part: 'medicines', label: 'Medicines', href: '/family/medicines' },
+  { part: 'everyday', label: 'Everyday', href: '/family/everyday' },
   { part: 'messages', label: 'Messages', href: '/family/messages' },
   { part: 'week', label: 'History', href: '/family/week' },
 ];
@@ -25,26 +26,22 @@ export function FamilySubNav({ part }: { part: string }) {
   );
 }
 
+const PERSON_TITLE: Record<string, string> = { messages: 'Messages', medicines: 'My medicines', day: 'My day', feeling: 'How I feel today' };
+
 /**
- * The person's home stays one simple screen. On a phone, messages and "my medicines" are one tap away on their own pages, with a
- * clear way back. Hidden on a wide screen, where everything is on the page.
+ * The person's home stays one simple screen: the tiles on it (PersonTiles) open the pages. A page has a clear way back. Hidden on a
+ * wide screen, where everything is on the page.
  */
 export function PersonSubNav({ part }: { part: string }) {
-  const unread = useThread('person').unread;
   if (part) {
     return (
       <nav className="subnav person-subnav" aria-label="Back to home">
         <a className="subnav-back" href="/person">‹ Back</a>
-        <b>{part === 'messages' ? 'Messages' : 'My medicines'}</b>
+        <b>{PERSON_TITLE[part] ?? ''}</b>
       </nav>
     );
   }
-  return (
-    <nav className="subnav person-subnav home" aria-label="More for you">
-      <a href="/person/messages">Messages{unread > 0 && <span className="tab-badge inline">{unread}</span>}</a>
-      <a href="/person/medicines">My medicines</a>
-    </nav>
-  );
+  return null;
 }
 
 const SETTINGS_ROWS = [

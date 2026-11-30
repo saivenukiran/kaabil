@@ -21,6 +21,7 @@ export function DemoGuide() {
           <a className="btn ink" href="/family"><b>See the family's view</b><span>Taken, missed and alerts</span></a>
           <a className="btn outline" href="/setup"><b>Set up for my family</b><span>Their name and medicines</span></a>
         </div>
+        <a className="landing-link" href="/family/everyday">Add an everyday reminder, like a walk</a>
         <a className="landing-link" href="/account">Create an account or sign in</a>
       </div>
     );

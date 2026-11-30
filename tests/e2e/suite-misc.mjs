@@ -10,13 +10,14 @@ export const MISC = [
     steps: [go('/#tests'), see(SECTION.tests), text('p.ok', 'scenarios pass'), count('td.bad', 0), js("document.querySelectorAll('td.ok').length >= 12", true), text('section[aria-label="Test panel"]', 'Not measured in this prototype'), consoleClean()],
   },
   {
-    name: 'RM-01 The roadmap lists ten flows, each marked Works or Placeholder, and the language table',
+    name: 'RM-01 The roadmap lists eleven flows, each marked Works or Placeholder, and the language table',
     tags: ['ui'],
     steps: [
       go('/#roadmap'),
-      count('section[aria-label="About this prototype"] .card:nth-of-type(2) tbody tr', 10),
+      count('section[aria-label="About this prototype"] .card:nth-of-type(2) tbody tr', 11),
       js("[...document.querySelectorAll('section[aria-label=\"About this prototype\"] .card:nth-of-type(2) tbody td:nth-child(2)')].every((t) => t.textContent === 'Works' || t.textContent === 'Placeholder')", true),
       text('section[aria-label="About this prototype"]', 'Medicine reminder and dose logging'),
+      js("[...document.querySelectorAll('section[aria-label=\"About this prototype\"] .card:nth-of-type(2) tbody tr')].filter((r) => /Everyday reminders|Messages between/.test(r.textContent)).every((r) => r.children[1].textContent === 'Works')", true),
       text('section[aria-label="About this prototype"]', 'Languages'),
       consoleClean(),
     ],

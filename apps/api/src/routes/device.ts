@@ -6,12 +6,13 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { AlertInputSchema, CallSignalSchema, DoseInputSchema, MedicineInputSchema, MessageInputSchema, PairRequestSchema } from '@kaabil/contract';
+import { AlertInputSchema, CallSignalSchema, DoseInputSchema, MedicineInputSchema, MessageInputSchema, PairRequestSchema, ReminderMarkInputSchema } from '@kaabil/contract';
 import { schema } from '@kaabil/db';
 import { createAlert } from '../alertsService';
 import { HttpError, parseBody, unauthorized } from '../http';
 import { upsertMedicine } from '../medicinesService';
 import { addMessage, listMessages, markRead } from '../messagesService';
+import { listReminders, markReminder } from '../remindersService';
 import { deviceDto, doseDto, listMedicines, loadGroupRow, medicineDto, planFor } from '../repo';
 import { getIceServers } from '../iceServers';
 import { MAX_CLOCK_AHEAD_MS, MAX_PHONES_PER_GROUP, MAX_STREAMS_PER_GROUP } from '../limits';
@@ -44,6 +45,7 @@ export function deviceRoutes(d: Deps) {
   const medicineLimit = new RateLimiter(10, 60_000, d.now);
   // The person writes to the family now and then: 10 a minute is plenty and keeps a stuck loop from filling the conversation.
   const messageLimit = new RateLimiter(10, 60_000, d.now);
+  const markLimit = new RateLimiter(30, 60_000, d.now);
 
   app.post('/pair', async (c) => {
     const ip = (c.req.header('x-forwarded-for') ?? 'local').split(',')[0]?.trim() ?? 'local';
@@ -149,6 +151,16 @@ export function deviceRoutes(d: Deps) {
   app.post('/messages/read', async (c) => {
     await markRead(d, c.get('device').groupId, 'person');
     return c.json({ ok: true });
+  });
+
+  // Everyday reminders: the phone reads the same list the family sees, and answers Done or Not today. An answer raises no alert.
+  app.get('/reminders', async (c) => c.json(await listReminders(d, c.get('device').groupId)));
+  app.post('/reminders/:rid/mark', async (c) => {
+    const dev = c.get('device');
+    if (!markLimit.take(dev.id)) throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a minute.');
+    const v = await parseBody(c, ReminderMarkInputSchema);
+    const r = await markReminder(d, dev.groupId, dev.id, c.req.param('rid'), v);
+    return c.json(r.mark, r.created ? 201 : 200);
   });
 
   app.get('/events', async (c) => {

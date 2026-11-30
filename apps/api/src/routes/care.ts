@@ -2,11 +2,12 @@
 import { and, count, desc, eq, gt, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { CallSignalSchema, CreateGroupSchema, MedicineInputSchema, MessageInputSchema, UpdateGroupSchema, type Me, type SessionInfo } from '@kaabil/contract';
+import { CallSignalSchema, CreateGroupSchema, MedicineInputSchema, MessageInputSchema, ReminderInputSchema, UpdateGroupSchema, type Me, type SessionInfo } from '@kaabil/contract';
 import { schema } from '@kaabil/db';
 import { allowedOrigins } from '../config';
 import { upsertMedicine } from '../medicinesService';
 import { addMessage, listMessages, markRead } from '../messagesService';
+import { addReminder, listReminders, removeReminder } from '../remindersService';
 import { HttpError, notFound, parseBody, unauthorized } from '../http';
 import { getIceServers } from '../iceServers';
 import { MAX_GROUPS_PER_USER, MAX_STREAMS_PER_GROUP } from '../limits';
@@ -208,6 +209,30 @@ export function careRoutes(d: Deps) {
     await requireMember(d.db, c.get('user').id, id);
     await markRead(d, id, 'family');
     return c.json({ ok: true });
+  });
+
+  // Everyday reminders. A viewer reads but does not change them.
+  const reminderLimit = new RateLimiter(20, 60_000, d.now);
+  app.get('/groups/:id/reminders', async (c) => {
+    const id = c.req.param('id');
+    await requireMember(d.db, c.get('user').id, id);
+    return c.json(await listReminders(d, id));
+  });
+  app.post('/groups/:id/reminders', async (c) => {
+    const id = c.req.param('id');
+    const user = c.get('user');
+    await requireEditor(d.db, user.id, id);
+    if (!reminderLimit.take(user.id)) throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a minute.');
+    const v = await parseBody(c, ReminderInputSchema);
+    return c.json(await addReminder(d, id, v), 201);
+  });
+  app.delete('/groups/:id/reminders/:rid', async (c) => {
+    const id = c.req.param('id');
+    const user = c.get('user');
+    await requireEditor(d.db, user.id, id);
+    if (!reminderLimit.take(user.id)) throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a minute.');
+    await removeReminder(d, id, c.req.param('rid'));
+    return c.json({ ok: true as const });
   });
 
   app.post('/groups/:id/alerts/:aid/ack', async (c) => {

@@ -28,8 +28,8 @@ const INVITE_PATH = /^\/invite\/([\w-]+)$/;
  * whole view is shown and the part only says where to scroll.
  */
 export const SUBS: Partial<Record<Tab, string[]>> = {
-  family: ['medicines', 'messages', 'week'],
-  person: ['messages', 'medicines'],
+  family: ['medicines', 'everyday', 'messages', 'week'],
+  person: ['messages', 'medicines', 'day', 'feeling'],
   settings: ['person', 'language', 'access', 'alerts', 'privacy'],
 };
 const SUB_PATH = /^(\/[\w-]+)\/([\w-]+)$/;

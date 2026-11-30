@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DictateInput } from './Dictate';
 import { MessagesPanel } from './MessagesPanel';
+import { EverydayPanel } from './EverydayPanel';
 import { StartChecklist } from './StartChecklist';
 import { FamilySubNav } from './SubNav';
 import { StripSoon } from './StripSoon';
@@ -214,6 +215,8 @@ export function FamilyScreen({ part = '', openPerson, openSettings, openVoice, o
         <div>
           <div id="messages" data-part="messages"><MessagesPanel side="family" other={name} /></div>
 
+          <div data-part="everyday"><EverydayPanel name={name} /></div>
+
           <div data-part="week">
           <div className="section-head"><p className="lbl">Last 7 days</p>{openReport && <button type="button" className="mini" onClick={openReport}>Weekly report</button>}</div>
           {state.medicines.length > 0 ? <Week state={state} /> : <div className="card muted">No medicines yet.</div>}
@@ -239,6 +242,7 @@ export function FamilyScreen({ part = '', openPerson, openSettings, openVoice, o
             {openSettings && <button type="button" className="tile" onClick={openSettings}><b>Emergency card</b><span>{extras.card.bloodGroup ? 'Filled in' : 'Blood group missing'}</span></button>}
             {openVoice && <button type="button" className="tile" onClick={openVoice}><b>Voice check</b><span>Hear what the person hears</span></button>}
             {!readOnly && <a className="tile" href="/family/medicines" style={{ color: 'inherit', textDecoration: 'none' }}><b>+ Add a medicine</b><span>Type it the way the doctor wrote it</span></a>}
+            {!readOnly && <a className="tile" href="/family/everyday" style={{ color: 'inherit', textDecoration: 'none' }}><b>+ Add a reminder</b><span>A walk, water, an appointment</span></a>}
           </div>
           </div>
 

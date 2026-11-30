@@ -15,3 +15,4 @@ export * from './dose/engine';
 export * from './dose/medicineParser';
 export * from './dose/scenarios';
 export * from './report/weekReport';
+export * from './reminders/everyday';

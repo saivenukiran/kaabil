@@ -8,6 +8,7 @@ import { Btn, Eyes, Mascot, MedPhoto, PhoneIcon } from './parts';
 import { PersonAddMedicine } from './PersonAddMedicine';
 import { DemoGuide } from './DemoGuide';
 import { PersonHome } from './PersonHome';
+import { PersonDay, PersonFeeling, PersonTiles, ReminderCard } from './PersonEveryday';
 import { MessagesPanel } from './MessagesPanel';
 import { PersonSubNav } from './SubNav';
 
@@ -115,11 +116,13 @@ export function PersonScreen({ part = '' }: { part?: string }) {
         <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
         <PersonSubNav part={sub} />
         <DemoGuide />
-        <div className="person-center"><Mascot size={200} /></div>
+        <ReminderCard />
+        <div className="person-center"><Mascot size={110} compact /></div>
         {state.medicines.length === 0 && <p className="notice" role="status">No medicine yet. Add one below, then press Start.</p>}
         <Btn label={words.start} sub={ui(state.lang, 'startHint')} onClick={voice.arm} lang={state.lang} />
         {/* The hint points at the demo clock: demo mode only, never on a paired phone (PR #33 UI-13). The brand label is gone from here: the top bar has it (UI-21). */}
         {!paired && extras.demo && <p className="muted small" style={{ textAlign: 'center' }}>{ui(state.lang, 'tryHint')}</p>}
+        <PersonTiles />
         <PersonHome state={state} />
         {extras.contacts.length > 0 && (
           // Everyday actions (canvas M28): calling family first. The dialler opens; the person presses call.
@@ -132,6 +135,8 @@ export function PersonScreen({ part = '' }: { part?: string }) {
           </nav>
         )}
         <div data-part="messages"><MessagesPanel side="person" other="your family" /></div>
+        <div data-part="day"><PersonDay /></div>
+        <div data-part="feeling"><PersonFeeling /></div>
         <div data-part="medicines"><PersonAddMedicine paired={paired} startOpen={state.medicines.length === 0} /></div>
         <p className="disclaimer person-bottom">{ui(state.lang, 'disclaimer')}</p>
         <div className="dock">{sosButton}</div>
@@ -157,6 +162,7 @@ export function PersonScreen({ part = '' }: { part?: string }) {
       <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
       <PersonSubNav part="" />
       <DemoGuide />
+      <ReminderCard />
 
       {alarmTime && medicine ? (
         // A scheduled reminder rings as an alarm (canvas M26): a small Kaabil, the time first, then the medicine.
