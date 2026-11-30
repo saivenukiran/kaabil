@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { advance, fmtTime, getLanguage, jumpTo, LANGUAGES, setLang } from '@kaabil/core';
+import { advance, fmtTime, getLanguage, initialState, jumpTo, LANGUAGES, setLang } from '@kaabil/core';
 import { FamilyScreen } from './ui/FamilyScreen';
 import { PersonScreen } from './ui/PersonScreen';
 import { Roadmap } from './ui/Roadmap';
@@ -10,12 +10,16 @@ import { Onboarding } from './ui/Onboarding';
 import { AccountScreen } from './ui/AccountScreen';
 import { Landing } from './ui/Landing';
 import { SiteFooter } from './ui/SiteFooter';
+import { ReportScreen } from './ui/ReportScreen';
+import { useThread } from './messages';
 import { isPairedDevice, useCloud } from './cloud';
 import { Icon } from './ui/parts';
 import { resetDemo, update, useAppState } from './store';
-import { resetExtras, useExtras } from './extras';
+import { resetExtras, updateExtras, useExtras } from './extras';
+import { currentTab, normalizeLocation, PATHS, pushTab, tabFromLegacyHash, tabFromPath, type Tab } from './routes';
 
-type Tab = 'person' | 'family' | 'settings' | 'account' | 'split' | 'tests' | 'voice' | 'roadmap' | 'setup' | 'welcome';
+// An old-style #family link becomes /family before anything is shown.
+normalizeLocation();
 
 const MAIN: { id: Tab; label: string; icon: string }[] = [
   { id: 'person', label: 'Person', icon: 'person' },
@@ -24,6 +28,7 @@ const MAIN: { id: Tab; label: string; icon: string }[] = [
 ];
 const MORE_ALL: { id: Tab; label: string }[] = [
   { id: 'account', label: 'Account and sync' },
+  { id: 'report', label: 'Weekly report' },
   { id: 'split', label: 'Side by side' },
   { id: 'tests', label: 'Test panel' },
   { id: 'voice', label: 'Voice check' },
@@ -33,37 +38,60 @@ const MORE_ALL: { id: Tab; label: string }[] = [
 /** Developer and judge views: listed only in demo mode (PR #33 UI-15). Settings still links to Voice check. */
 const DEV_ONLY: Tab[] = ['split', 'tests', 'voice'];
 
-/** #family, #settings…: each view has a link a phone can bookmark or share. */
-function fromHash(): Tab | null {
-  const h = window.location.hash.slice(1);
-  if (h.startsWith('invite/')) return 'account'; // an invitation link from a family owner
-  if (h === 'welcome') return 'welcome';
-  return [...MAIN, ...MORE_ALL].some((t) => t.id === h) ? (h as Tab) : null;
-}
-
 export function App() {
   const state = useAppState();
   const extras = useExtras();
   const link = useCloud();
-  const [tab, setTab] = useState<Tab>(() => fromHash() ?? (isPairedDevice() ? 'person' : 'welcome'));
+  const [tab, setTab] = useState<Tab>(() => currentTab() ?? (isPairedDevice() ? 'person' : 'welcome'));
   const [moreOpen, setMoreOpen] = useState(false);
+  const familyUnread = useThread('family').unread;
+  const go = (t: Tab, replace = false) => {
+    pushTab(t, replace); // a new history entry, so the Back button returns here
+    setTab(t);
+    setMoreOpen(false);
+    window.scrollTo({ top: 0 });
+  };
   useEffect(() => {
-    // A link to another view (the brand, the footer) changes the hash: show that view from its top. An in-page anchor such as #how is left alone.
+    // Back and Forward: show the view the address now names (the browser puts the scroll position back itself).
+    const onPop = () => {
+      setTab(currentTab() ?? (isPairedDevice() ? 'person' : 'welcome'));
+      setMoreOpen(false);
+    };
+    // Someone sets an old-style hash on a page that is already open: turn it into the path and show that view.
     const onHash = () => {
-      const h = fromHash();
-      if (!h) return;
-      setTab(h);
+      const t = tabFromLegacyHash(window.location.hash); // the hash names the view; the path alone cannot (/ is the landing page)
+      if (!t) return;
+      normalizeLocation(); // #family becomes /family (and #invite/<id> becomes /invite/<id>)
+      setTab(t);
       setMoreOpen(false);
       window.scrollTo({ top: 0 });
     };
+    // A link to another view (the brand, the footer, a guide card) is a normal link with a real address; open it without a page load.
+    // A link that only points at a spot on this page (#how) is left to the browser.
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!a || a.target === '_blank' || a.origin !== window.location.origin) return;
+      if (a.hash && a.pathname === window.location.pathname) return;
+      const t = tabFromPath(a.pathname);
+      if (!t) return;
+      e.preventDefault();
+      go(t);
+    };
+    window.addEventListener('popstate', onPop);
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-  const go = (t: Tab) => {
-    setTab(t);
-    setMoreOpen(false);
-    window.history.replaceState(null, '', `#${t}`);
-    window.scrollTo({ top: 0 });
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('hashchange', onHash);
+      document.removeEventListener('click', onClick);
+    };
+  }); // bound again on each render so the click handler always has the current go()
+  // One tap to see Kaabil work: the sample medicine, the clock at 08:00, her screen. Only for someone who has not set up yet (it replaces the saved plan).
+  const startDemo = () => {
+    updateExtras((e) => ({ ...e, demo: true }));
+    update(() => jumpTo(initialState(), '08:00'));
+    go('person');
   };
   const name = state.person.name || 'Person';
   const MORE = MORE_ALL.filter((t) => extras.demo || !DEV_ONLY.includes(t.id));
@@ -71,13 +99,13 @@ export function App() {
 
   // The first page everyone sees, except the person's own paired phone. "Try Kaabil" goes to the setup the app always started with;
   // someone who has already set up gets "Open Kaabil" instead, which continues where they left off.
-  if (tab === 'welcome') return <Landing returning={extras.onboarded} onTry={() => go('setup')} onOpen={() => go('person')} onAccount={() => go('account')} />;
+  if (tab === 'welcome') return <Landing returning={extras.onboarded} onTry={() => go('setup')} onOpen={() => go('person')} onAccount={() => go('account')} onDemo={startDemo} />;
 
   return (
     <div className="app">
       <header className="top">
         <div className="top-row">
-          <a className="brand" href="#welcome" title="Back to the main page">kaabil{extras.demo && <small>PROTOTYPE</small>}</a>
+          <a className="brand" href={PATHS.welcome} title="Back to the main page">kaabil{extras.demo && <small>PROTOTYPE</small>}</a>
           <nav className="top-nav" aria-label="Views">
             {[...MAIN, ...MORE].map((t) => (
               <button key={t.id} type="button" className={`pill-btn ${tab === t.id ? 'active' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
@@ -108,13 +136,14 @@ export function App() {
       <main key={tab} className={`view ${tab === 'split' ? 'split' : ''}`.trim()}>
         {/* One page title per view for screen readers (PR #33 UI-02); the screens keep their visible h2s. */}
         <h1 className="sr-only">Kaabil · {tab === 'person' ? `${name}'s screen` : tab === 'setup' ? 'Setup' : [...MAIN, ...MORE_ALL].find((t) => t.id === tab)?.label}</h1>
-        {tab === 'setup' && <Onboarding done={() => go('person')} openAccount={() => go('account')} />}
+        {tab === 'setup' && <Onboarding done={() => go('person', true)} openAccount={() => go('account')} />}
         {(tab === 'person' || tab === 'split') && <PersonScreen />}
-        {(tab === 'family' || tab === 'split') && <FamilyScreen openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} openAccount={() => go('account')} />}
+        {(tab === 'family' || tab === 'split') && <FamilyScreen openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} openAccount={() => go('account')} openReport={() => go('report')} />}
         {tab === 'account' && <AccountScreen openFamily={() => go('family')} openPerson={() => go('person')} />}
         {tab === 'settings' && <SettingsScreen openFamily={() => go('family')} openVoice={() => go('voice')} openSetup={() => go('setup')} />}
         {tab === 'tests' && <TestPanel />}
         {tab === 'voice' && <VoiceCheck />}
+        {tab === 'report' && <ReportScreen openFamily={() => go('family')} />}
         {tab === 'roadmap' && <Roadmap />}
       </main>
 
@@ -127,7 +156,7 @@ export function App() {
       )}
       <nav className="tabbar" aria-label="Views">
         {MAIN.map((t) => (
-          <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}><Icon name={t.icon} />{label(t)}</button>
+          <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}><Icon name={t.icon} />{label(t)}{t.id === 'family' && familyUnread > 0 && <span className="tab-badge" aria-label={`${familyUnread} new messages`}>{familyUnread}</span>}</button>
         ))}
         <button type="button" aria-expanded={moreOpen} aria-current={MORE_ALL.some((m) => m.id === tab) ? 'page' : undefined} onClick={() => setMoreOpen(!moreOpen)}><Icon name="more" />More</button>
       </nav>

@@ -5,6 +5,7 @@ import * as cloud from '../cloud';
 import { useAppState } from '../store';
 import { Btn } from './parts';
 import { DictateInput } from './Dictate';
+import { inviteIdFromLocation, PATHS } from '../routes';
 import { InviteCard, People, YourAccount } from './AccountParts';
 
 /** Sign in as family, pick the care group, make a pairing code, or make this browser her phone. */
@@ -18,13 +19,13 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
   const [code, setCode] = useState<PairingCode | null>(null);
   const [phoneCode, setPhoneCode] = useState('');
   const [busy, setBusy] = useState(false);
-  // An invitation link (#invite/<id>) opens this screen with the invitation on top.
-  const inviteFromHash = () => /^#invite\/([\w-]+)$/.exec(window.location.hash)?.[1] ?? '';
-  const [inviteId, setInviteId] = useState(inviteFromHash);
+  // An invitation link (/invite/<id>) opens this screen with the invitation on top.
+  const [inviteId, setInviteId] = useState(inviteIdFromLocation);
   useEffect(() => {
-    const on = () => { const id = inviteFromHash(); if (id) setInviteId(id); };
+    const on = () => { const id = inviteIdFromLocation(); if (id) setInviteId(id); };
+    window.addEventListener('popstate', on);
     window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
+    return () => { window.removeEventListener('popstate', on); window.removeEventListener('hashchange', on); };
   }, []);
   const phoneDigits = phoneCode.replace(/\D/g, '');
   const run = async (f: () => Promise<unknown>) => { setBusy(true); try { await f(); } finally { setBusy(false); } };
@@ -33,7 +34,7 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
     <section className="family" aria-label="Account and sync">
       <h2 className="title" style={{ marginBottom: 12 }}>Account and sync</h2>
       {link.error && <p className="notice" role="alert">{link.error}</p>}
-      {inviteId && <InviteCard id={inviteId} signedIn={!!link.me} onDone={() => { setInviteId(''); window.history.replaceState(null, '', '#account'); }} />}
+      {inviteId && <InviteCard id={inviteId} signedIn={!!link.me} onDone={() => { setInviteId(''); window.history.replaceState(null, '', PATHS.account); }} />}
       <div className="family-grid">
         <div>
           <div className="card">

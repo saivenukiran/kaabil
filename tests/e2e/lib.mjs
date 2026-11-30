@@ -80,7 +80,8 @@ export const secure = (more = {}) => ({ type: 'assert_secure', ...more });
 export const api = (method, path, more = {}) => ({ type: 'api_request', method, url: U + path, ...more });
 
 // ---- the app's own controls
-export const NAV = { person: 1, family: 2, settings: 3, account: 4, split: 5, tests: 6, voice: 7, roadmap: 8, setup: 9 };
+// The order of the top bar: the three main views, then the More views (Weekly report comes after Account).
+export const NAV = { person: 1, family: 2, settings: 3, account: 4, report: 5, split: 6, tests: 7, voice: 8, roadmap: 9, setup: 10 };
 export const topNav = (view) => `nav.top-nav button:nth-child(${NAV[view]})`;
 export const SECTION = {
   person: 'section[aria-label="Person screen"]',
@@ -91,6 +92,7 @@ export const SECTION = {
   voice: 'section[aria-label="Voice check"]',
   roadmap: 'section[aria-label="About this prototype"]',
   setup: 'section[aria-label="Setup"]',
+  report: 'section[aria-label="Weekly report"]',
 };
 export const openDemo = () => click('details.demo summary');
 export const demo = (label) => [openDemo(), click(`details.demo [aria-label="Demo controls"] button:nth-child(${{ '+1 min': 1, '+10 min': 2, 'Jump to 08:00': 3, 'Jump to 21:00': 4, 'Reset demo': 5 }[label]})`)];

@@ -6,12 +6,13 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { AlertInputSchema, CallSignalSchema, DoseInputSchema, MedicineInputSchema, PairRequestSchema } from '@kaabil/contract';
+import { AlertInputSchema, CallSignalSchema, DoseInputSchema, MedicineInputSchema, MessageInputSchema, PairRequestSchema } from '@kaabil/contract';
 import { schema } from '@kaabil/db';
 import { createAlert } from '../alertsService';
 import { HttpError, parseBody, unauthorized } from '../http';
 import { upsertMedicine } from '../medicinesService';
-import { deviceDto, doseDto, listMedicines, medicineDto, planFor } from '../repo';
+import { addMessage, listMessages, markRead } from '../messagesService';
+import { deviceDto, doseDto, listMedicines, loadGroupRow, medicineDto, planFor } from '../repo';
 import { getIceServers } from '../iceServers';
 import { MAX_CLOCK_AHEAD_MS, MAX_PHONES_PER_GROUP, MAX_STREAMS_PER_GROUP } from '../limits';
 import { pollAnswer } from './poll';
@@ -41,6 +42,8 @@ export function deviceRoutes(d: Deps) {
   const alertLimit = new RateLimiter(10, 60_000, d.now);
   // A person adds a medicine now and then. 10 a minute is plenty and keeps a stuck loop from filling the list and the family's alerts.
   const medicineLimit = new RateLimiter(10, 60_000, d.now);
+  // The person writes to the family now and then: 10 a minute is plenty and keeps a stuck loop from filling the conversation.
+  const messageLimit = new RateLimiter(10, 60_000, d.now);
 
   app.post('/pair', async (c) => {
     const ip = (c.req.header('x-forwarded-for') ?? 'local').split(',')[0]?.trim() ?? 'local';
@@ -132,6 +135,20 @@ export function deviceRoutes(d: Deps) {
     const at = d.now();
     await createAlert(d, dev.groupId, { kind: 'medicine_added', slotId: `med:${row.id}:${at}`, medicineId: row.id, atMs: at }, dev.id);
     return c.json(medicineDto(row), created ? 201 : 200);
+  });
+
+  // The conversation with the family. Text only: it never changes a plan, an alert or a dose.
+  app.get('/messages', async (c) => c.json({ messages: await listMessages(d, c.get('device').groupId) }));
+  app.post('/messages', async (c) => {
+    const dev = c.get('device');
+    if (!messageLimit.take(dev.id)) throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a minute.');
+    const v = await parseBody(c, MessageInputSchema);
+    const group = await loadGroupRow(d.db, dev.groupId);
+    return c.json(await addMessage(d, dev.groupId, 'person', group.personName, v.text), 201);
+  });
+  app.post('/messages/read', async (c) => {
+    await markRead(d, c.get('device').groupId, 'person');
+    return c.json({ ok: true });
   });
 
   app.get('/events', async (c) => {

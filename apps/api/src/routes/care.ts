@@ -2,17 +2,18 @@
 import { and, count, desc, eq, gt, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { CallSignalSchema, CreateGroupSchema, MedicineInputSchema, UpdateGroupSchema, type Me, type SessionInfo } from '@kaabil/contract';
+import { CallSignalSchema, CreateGroupSchema, MedicineInputSchema, MessageInputSchema, UpdateGroupSchema, type Me, type SessionInfo } from '@kaabil/contract';
 import { schema } from '@kaabil/db';
 import { allowedOrigins } from '../config';
 import { upsertMedicine } from '../medicinesService';
+import { addMessage, listMessages, markRead } from '../messagesService';
 import { HttpError, notFound, parseBody, unauthorized } from '../http';
 import { getIceServers } from '../iceServers';
 import { MAX_GROUPS_PER_USER, MAX_STREAMS_PER_GROUP } from '../limits';
 import { relaySignal } from './calls';
 import { alertDto, doseDto, groupDto, listAlerts, listDoses, medicineDto, requireEditor, requireMember, toRole } from '../repo';
 import { pollAnswer } from './poll';
-import { newId, newPairingCode, originAllowed, sha256 } from '../security';
+import { newId, newPairingCode, originAllowed, RateLimiter, sha256 } from '../security';
 import { deleteAllClips, deleteClip, getClipAudio, saveClip, voiceOverview } from '../voiceClips';
 import type { Deps } from '../types';
 
@@ -185,6 +186,28 @@ export function careRoutes(d: Deps) {
     const id = c.req.param('id');
     await requireMember(d.db, c.get('user').id, id);
     return c.json({ alerts: (await listAlerts(d.db, id)).map(alertDto) });
+  });
+
+  // The conversation with the person. A family member writes at most 20 a minute; a viewer reads but does not write.
+  const messageLimit = new RateLimiter(20, 60_000, d.now);
+  app.get('/groups/:id/messages', async (c) => {
+    const id = c.req.param('id');
+    await requireMember(d.db, c.get('user').id, id);
+    return c.json({ messages: await listMessages(d, id) });
+  });
+  app.post('/groups/:id/messages', async (c) => {
+    const id = c.req.param('id');
+    const user = c.get('user');
+    await requireEditor(d.db, user.id, id);
+    if (!messageLimit.take(user.id)) throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a minute.');
+    const v = await parseBody(c, MessageInputSchema);
+    return c.json(await addMessage(d, id, 'family', user.name, v.text), 201);
+  });
+  app.post('/groups/:id/messages/read', async (c) => {
+    const id = c.req.param('id');
+    await requireMember(d.db, c.get('user').id, id);
+    await markRead(d, id, 'family');
+    return c.json({ ok: true });
   });
 
   app.post('/groups/:id/alerts/:aid/ack', async (c) => {

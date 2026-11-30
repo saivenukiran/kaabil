@@ -22,7 +22,7 @@ export function deviceName(ua: string): string {
   return [browser, os].filter(Boolean).join(' on ') || 'Unknown browser';
 }
 
-export const inviteLink = (id: string) => `${window.location.origin}/#invite/${id}`;
+export const inviteLink = (id: string) => `${window.location.origin}/invite/${id}`;
 
 // ---------------------------------------------------------------- your account
 
@@ -151,7 +151,7 @@ export function People({ group, myEmail }: { group: GroupDto; myEmail: string })
 
 // ---------------------------------------------------------------- an invitation link
 
-/** #invite/<id>: the invitee, signed in with the invited email, accepts or declines. */
+/** /invite/<id>: the invitee, signed in with the invited email, accepts or declines. */
 export function InviteCard({ id, signedIn, onDone }: { id: string; signedIn: boolean; onDone: () => void }) {
   const [inv, setInv] = useState<Invitation | null>(null);
   const [problem, setProblem] = useState('');

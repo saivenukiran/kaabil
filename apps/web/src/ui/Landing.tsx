@@ -25,14 +25,15 @@ const DOES: { title: string; text: string; icon: ReactNode; big?: boolean }[] = 
 ];
 
 /** The first page. "Try Kaabil" goes to the same setup the app always had; for someone who has set up, "Open Kaabil" continues where they left off. */
-export function Landing({ returning, onTry, onOpen, onAccount }: { returning: boolean; onTry: () => void; onOpen: () => void; onAccount: () => void }) {
-  const go = returning ? onOpen : onTry;
-  const label = returning ? 'Open Kaabil' : 'Try Kaabil';
-  const sub = returning ? 'Continue where you left off' : 'No account needed. About 5 minutes';
+export function Landing({ returning, onTry, onOpen, onAccount, onDemo }: { returning: boolean; onTry: () => void; onOpen: () => void; onAccount: () => void; onDemo: () => void }) {
+  // A new visitor sees it work first (the demo); someone who has set up continues. Setup and the account are the next steps, not the first.
+  const go = returning ? onOpen : onDemo;
+  const label = returning ? 'Open Kaabil' : 'Try the demo';
+  const sub = returning ? 'Continue where you left off' : 'No account needed. See it work in a minute';
   return (
     <div className="landing">
       <header className="landing-top">
-        <a className="brand" href="#welcome" title="Back to the top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>kaabil</a>
+        <a className="brand" href="/" title="Back to the top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>kaabil</a>
         <nav className="landing-nav" aria-label="On this page">
           <a href="#how">How it works</a>
           <a href="#does">What it does</a>
@@ -51,8 +52,8 @@ export function Landing({ returning, onTry, onOpen, onAccount }: { returning: bo
             <p className="landing-te" lang="te">మాట్లాడితే చాలు. మందు సమయం గుర్తు చేస్తుంది, కుటుంబానికి తెలియజేస్తుంది.</p>
             <div className="landing-cta">
               <Btn label={label} sub={sub} tone="ink" onClick={go} />
-              <Btn label="Create an account or sign in" sub="Share with your family and unlock every feature" tone="outline" onClick={onAccount} />
-              {returning && <button type="button" className="landing-link" onClick={onTry}>Start setup again</button>}
+              {returning ? <Btn label="Create an account or sign in" sub="Share with your family and unlock every feature" tone="outline" onClick={onAccount} /> : <Btn label="Set up for my family" sub="Their name and medicines. About 5 minutes" tone="outline" onClick={onTry} />}
+              {returning ? <button type="button" className="landing-link" onClick={onTry}>Start setup again</button> : <button type="button" className="landing-link" onClick={onAccount}>Create an account or sign in</button>}
               <a className="landing-link" href="#how">See how it works</a>
             </div>
             <ul className="landing-badges" aria-label="In short">
@@ -119,7 +120,7 @@ export function Landing({ returning, onTry, onOpen, onAccount }: { returning: bo
         <section className="landing-end" aria-label="Get started">
           <Mascot size={96} />
           <h2 className="landing-h2">Ready when your family is</h2>
-          <div className="landing-end-btn"><Btn label={label} sub={sub} tone="ink" onClick={go} /><Btn label="Create an account or sign in" sub="Share with your family and unlock every feature" tone="outline" onClick={onAccount} /></div>
+          <div className="landing-end-btn"><Btn label={label} sub={sub} tone="ink" onClick={go} />{returning ? <Btn label="Create an account or sign in" sub="Share with your family and unlock every feature" tone="outline" onClick={onAccount} /> : <Btn label="Set up for my family" sub="Their name and medicines. About 5 minutes" tone="outline" onClick={onTry} />}</div>
         </section>
       </main>
 

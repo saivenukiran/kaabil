@@ -138,10 +138,10 @@ export const FAMILY = [
     name: 'FM-10 The shortcuts go where they say (${tile})',
     tags: ['ui'],
     each: [
-      { n: 2, tile: 'Emergency card', view: 'settings', label: 'Settings' },
-      { n: 3, tile: 'Voice check', view: 'voice', label: 'Voice check' },
+      { n: 2, tile: 'Emergency card', path: '/settings', label: 'Settings' },
+      { n: 3, tile: 'Voice check', path: '/voice-check', label: 'Voice check' },
     ],
-    steps: [go('/#family'), click('.tile:nth-child(${n})'), see('section[aria-label="${label}"]'), url_('${view}')],
+    steps: [go('/#family'), click('.tile:nth-child(${n})'), see('section[aria-label="${label}"]'), js("location.pathname === '${path}'", true)],
   },
   {
     name: 'FM-11 "Sign in to see her real day" opens Account and sync',
@@ -166,11 +166,116 @@ export const FAMILY = [
     tags: ['ui'],
     steps: [go('/#family'), fill('#medicines label:nth-of-type(1) input', 'Savitri'), text('.dash-head .title', "Savitri's day")],
   },
+  {
+    name: 'MS-01 The family writes a message, the person sees it, and the family then sees it was seen',
+    tags: ['ui', 'smoke'],
+    steps: [
+      go('/#family'),
+      see('#messages .messages'),
+      click('#messages .chips .chip:nth-child(3)'),
+      click('#messages .med-line > button'),
+      see('#messages .msg.mine'),
+      text('#messages .thread', 'Good morning'),
+      go('/#person'),
+      text('.person .messages .thread', 'Good morning'),
+      see('.person .messages .msg.theirs'),
+      go('/#family'),
+      text('#messages .thread', 'seen'),
+      consoleClean(),
+    ],
+  },
+  {
+    name: 'MS-02 The person answers with a quick reply, and the family sees it',
+    tags: ['ui', 'smoke'],
+    steps: [
+      go('/#person'),
+      click('.person .messages .chips .chip:nth-child(1)'),
+      click('.person .messages .med-line > button'),
+      see('.person .messages .msg.mine'),
+      go('/#family'),
+      text('#messages .thread', 'I am fine'),
+      see('#messages .msg.theirs'),
+    ],
+  },
+  {
+    name: 'MS-03 A new message from the person shows as a number on the Family tab until the family opens it',
+    tags: ['ui', 'mobile'],
+    steps: [
+      go('/#person'),
+      click('.person .messages .chips .chip:nth-child(2)'),
+      click('.person .messages .med-line > button'),
+      text('.tabbar .tab-badge', '1'),
+      click('nav.tabbar button:nth-child(2)'),
+      see(SECTION.family),
+      gone('.tabbar .tab-badge'),
+    ],
+  },
+  {
+    name: 'MS-04 An empty message is refused in plain words, and the box has a microphone',
+    tags: ['ui', 'error'],
+    steps: [
+      go('/#family'),
+      click('#messages .med-line > button'),
+      text('#messages .notice[role="alert"]', 'Write or say something first'),
+      count('#messages .mic-wrap .mic', 1),
+      gone('#messages .msg'),
+    ],
+  },
+  {
+    name: 'MS-05 Markup in a message is shown as text, never run',
+    tags: ['ui', 'error'],
+    steps: [
+      go('/#family'),
+      fill('#msg-family', '<img src=x onerror=alert(1)> <b>bold</b>'),
+      click('#messages .med-line > button'),
+      text('#messages .msg-text', '<b>bold</b>'),
+      count('#messages .msg-text img', 0),
+      count('#messages .msg-text b', 0),
+      consoleClean(),
+    ],
+  },
+  {
+    name: 'MS-06 Tapping the microphone in a text field always finishes and says what happened, never "Listening" for ever',
+    tags: ['ui', 'error'],
+    steps: [
+      go('/#family'),
+      click('#messages .mic'),
+      see('#messages .mic-note', { timeout_ms: 25000 }),
+      attr('#messages .mic', 'data-state', 'idle', { timeout_ms: 25000 }),
+      noText('#messages .mic-note', 'Listening'),
+    ],
+  },
+  {
+    name: 'FM-20 A first-time family sees a getting-started checklist that points to each step',
+    tags: ['ui', 'smoke'],
+    steps: [
+      go('/#family'),
+      see('.checklist'),
+      text('.checklist', 'Getting started'),
+      text('.checklist', 'of 6 done'),
+      click('.checklist a[href="/account"]'),
+      see(SECTION.account),
+    ],
+  },
+  {
+    name: 'RP-01 The weekly report says plainly when there is not enough to report yet',
+    tags: ['ui', 'smoke'],
+    steps: [
+      go('/#report'),
+      see(SECTION.report),
+      text(SECTION.report, 'Not enough yet'),
+      text('.report-med', 'Metformin'),
+      see('.report-med .week'),
+      count('.report-med', 1),
+      consoleClean(),
+    ],
+  },
+  {
+    name: 'RP-02 The dashboard leads to the report, and the report leads back',
+    tags: ['ui'],
+    steps: [go('/#family'), click('.family .section-head .mini'), see(SECTION.report), click('.report .pill-btn'), see(SECTION.family)],
+  },
 ];
-
-function url_(view) {
-  return { type: 'assert_url', expected: '#' + view, contains: true };
-}
 
 export const SETTINGS = [
   {

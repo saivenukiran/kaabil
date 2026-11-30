@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { DictateInput } from './Dictate';
+import { MessagesPanel } from './MessagesPanel';
+import { StartChecklist } from './StartChecklist';
 import { StripSoon } from './StripSoon';
 import { acknowledge, type AlertKind, type AppState, atTimeOfDay, fmtTime, isValidTime, jumpTo, type ParsedMedicine, parseMedicineLine, removeMedicine, saveMedicine, setPerson, slotId } from '@kaabil/core';
 import { update, useAppState } from '../store';
@@ -125,7 +127,7 @@ function Setup({ state }: { state: AppState }) {
   );
 }
 
-export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount }: { openPerson?: () => void; openSettings?: () => void; openVoice?: () => void; openAccount?: () => void }) {
+export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount, openReport }: { openPerson?: () => void; openSettings?: () => void; openVoice?: () => void; openAccount?: () => void; openReport?: () => void }) {
   const local = useAppState();
   const link = cloud.useCloud();
   const view = cloud.familyView(link);
@@ -157,6 +159,8 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
         {openAccount && <button type="button" className="link-button" onClick={openAccount}>{view ? 'Account' : 'Sign in'}</button>}
       </p>
       {link.error && <p className="notice" role="alert">{link.error}</p>}
+
+      <StartChecklist state={state} link={link} />
 
       <div className="stats">
         <div className="stat"><span>Today</span><b>{answered} of {slots.length}</b><span>{due > answered ? `${due - answered} not answered` : 'answered'}</span></div>
@@ -200,7 +204,9 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
         </div>
 
         <div>
-          <div className="section-head"><p className="lbl">Last 7 days</p></div>
+          <div id="messages"><MessagesPanel side="family" other={name} /></div>
+
+          <div className="section-head"><p className="lbl">Last 7 days</p>{openReport && <button type="button" className="mini" onClick={openReport}>Weekly report</button>}</div>
           {state.medicines.length > 0 ? <Week state={state} /> : <div className="card muted">No medicines yet.</div>}
 
           <div className="section-head">

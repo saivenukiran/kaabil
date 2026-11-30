@@ -276,4 +276,33 @@ export const PERSON = [
     tags: ['ui'],
     steps: [...DUE_AND_STARTED, see('.you-can-say button', { timeout_ms: 10000 }), js("document.querySelectorAll('.you-can-say button').length >= 2", true)],
   },
+  {
+    name: 'PS-30 Her home shows a greeting, what is next and today\x27s doses, with the big Start button above them',
+    tags: ['ui', 'smoke'],
+    steps: [
+      go('/#person'),
+      see('.person-home'),
+      text('.person-home', 'Good morning'),
+      text('.person-home', 'Next: Metformin 500 at 08:00'),
+      count('.person-home .plan-item', 2),
+      js("(() => { const s = document.querySelector('.person > button.btn'); const h = document.querySelector('.person-home'); return !!s && !!h && s.getBoundingClientRect().top < h.getBoundingClientRect().top; })()", true),
+      consoleClean(),
+    ],
+  },
+  {
+    name: 'PS-31 Once she has answered, the weekly report counts the dose as taken',
+    tags: ['ui'],
+    steps: [
+      ...DUE_AND_STARTED,
+      text(SAID, 'Metformin', { timeout_ms: 15000 }),
+      see(YES),
+      click(YES),
+      see(YES),
+      click(YES),
+      go('/#report'),
+      text(SECTION.report, '100%'),
+      text(SECTION.report, '1 of 1 due'),
+      count('.report-med .week .d.t', 1),
+    ],
+  },
 ];

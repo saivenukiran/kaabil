@@ -12,7 +12,7 @@ export function SiteFooter() {
     <footer className="site-foot" aria-label="About Kaabil">
       <div className="site-foot-grid">
         <div className="site-foot-about">
-          <a className="site-foot-brand" href="#welcome">kaabil</a>
+          <a className="site-foot-brand" href="/">kaabil</a>
           <p>Kaabil Hain Hum is a voice companion that reminds your parent about their medicine and keeps the family informed.</p>
           <p className="site-foot-fine">A prototype. Not a medical device: it gives no medical or dosing advice. Fictional data only.</p>
         </div>
@@ -36,9 +36,9 @@ export function SiteFooter() {
         <nav aria-label="Footer links">
           <p className="site-foot-title">Kaabil</p>
           <ul className="site-foot-nav">
-            <li><a href="#welcome">Home</a></li>
-            <li><a href="#roadmap">About this prototype</a></li>
-            <li><a href="#account">Sign in or create an account</a></li>
+            <li><a href="/">Home</a></li>
+            <li><a href="/about">About this prototype</a></li>
+            <li><a href="/account">Sign in or create an account</a></li>
           </ul>
         </nav>
       </div>

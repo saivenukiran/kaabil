@@ -23,6 +23,9 @@ import {
   SessionListSchema,
   MedicineInputSchema,
   MedicineSchema,
+  MessageInputSchema,
+  MessageListSchema,
+  MessageSchema,
   PairRequestSchema,
   PairResponseSchema,
   PairingCodeSchema,
@@ -150,6 +153,22 @@ export const ROUTES: RouteDoc[] = [
     params: GROUP, response: { schema: AlertListSchema }, status: 200, errors: [E.noSession, E.notYours],
   },
   {
+    method: 'GET', path: '/api/care/groups/:id/messages', area: 'family', auth: 'session', summary: 'The conversation with the person: the latest 60 messages, oldest first',
+    params: GROUP, response: { schema: MessageListSchema }, status: 200, errors: [E.noSession, E.notYours],
+  },
+  {
+    method: 'POST', path: '/api/care/groups/:id/messages', area: 'family', auth: 'session', summary: 'Send a message to the person',
+    description: 'Short text (up to 300 characters). It is shown as text on the person\x27s phone and sent to the other family members live as a `message` event. The group keeps its last 200 messages. A viewer can read but not send.',
+    params: GROUP, request: { schema: MessageInputSchema, example: { text: 'Did you take your tablet?' } },
+    response: { schema: MessageSchema }, status: 201,
+    errors: [E.noSession, E.notYours, E.readOnly, E.badBody, { status: 429, when: 'More than 20 messages in a minute from this person (`rate_limited`)' }, E.badOrigin],
+  },
+  {
+    method: 'POST', path: '/api/care/groups/:id/messages/read', area: 'family', auth: 'session', summary: 'Mark the person\x27s messages as read',
+    description: 'The person sees them as "seen". Only messages the person wrote are marked.',
+    params: GROUP, response: { schema: OK }, status: 200, errors: [E.noSession, E.notYours, E.badOrigin],
+  },
+  {
     method: 'POST', path: '/api/care/groups/:id/alerts/:aid/ack', area: 'family', auth: 'session', summary: 'Acknowledge an alert',
     params: { ...GROUP, aid: 'The alert id' }, response: { schema: AlertSchema }, status: 200,
     errors: [E.noSession, E.notYours, { status: 404, when: 'No such alert in this group' }, E.badOrigin],
@@ -181,6 +200,22 @@ export const ROUTES: RouteDoc[] = [
     request: { schema: AlertInputSchema, example: { kind: 'emergency', atMs: 1795800000000 } },
     response: { schema: AlertResultSchema }, status: 201,
     errors: [E.badToken, { status: 400, when: 'The time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid' }, { status: 429, when: 'More than 10 alerts in a minute from this phone (`rate_limited`); the phone tries again' }],
+  },
+  {
+    method: 'GET', path: '/api/device/messages', area: 'phone', auth: 'device', summary: 'The conversation with the family: the latest 60 messages, oldest first',
+    response: { schema: MessageListSchema }, status: 200, errors: [E.badToken],
+  },
+  {
+    method: 'POST', path: '/api/device/messages', area: 'phone', auth: 'device', summary: 'The person sends a message to the family',
+    description: 'Short text (up to 300 characters), by voice, typing or a quick reply: the phone puts it in the box and the person presses Send. The family sees it live as a `message` event. It never changes a plan, an alert or a dose.',
+    request: { schema: MessageInputSchema, example: { text: 'I am fine' } },
+    response: { schema: MessageSchema }, status: 201,
+    errors: [E.badToken, { status: 400, when: 'The text is empty, longer than 300 characters or invalid (`invalid_body`)' }, { status: 429, when: 'More than 10 messages in a minute from this phone (`rate_limited`)' }]
+  },
+  {
+    method: 'POST', path: '/api/device/messages/read', area: 'phone', auth: 'device', summary: 'Mark the family\x27s messages as read',
+    description: 'The family sees them as "seen". Only messages the family wrote are marked.',
+    response: { schema: OK }, status: 200, errors: [E.badToken],
   },
   {
     method: 'POST', path: '/api/device/medicines', area: 'phone', auth: 'device', summary: 'The person adds a medicine to their own list',
@@ -363,6 +398,12 @@ export const CLIENT_CALLS: Record<string, string> = {
   'POST /api/device/doses': 'client.device.postDose({ slotId, medicineId, atMs, via })',
   'POST /api/device/alerts': 'client.device.postAlert({ kind, atMs })',
   'POST /api/device/medicines': 'client.device.addMedicine({ line })',
+  'GET /api/care/groups/:id/messages': 'client.family.messages(groupId)',
+  'POST /api/care/groups/:id/messages': 'client.family.sendMessage(groupId, text)',
+  'POST /api/care/groups/:id/messages/read': 'client.family.markMessagesRead(groupId)',
+  'GET /api/device/messages': 'client.device.messages()',
+  'POST /api/device/messages': 'client.device.sendMessage(text)',
+  'POST /api/device/messages/read': 'client.device.markMessagesRead()',
   'GET /api/device/events': 'client.device.events({ onEvent })',
   'POST /api/care/groups/:id/call': "client.family.sendCallSignal(groupId, { kind: 'ring', callId, from: 'family', withVideo: false })",
   'POST /api/device/call': "client.device.sendCallSignal({ kind: 'accept', callId, from: 'person' })",

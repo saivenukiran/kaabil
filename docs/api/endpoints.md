@@ -22,11 +22,17 @@ Start with the [guide](README.md) for conventions (errors, sign-in, live events)
 | DELETE | `/api/care/groups/:id/devices/:did` | session | Revoke a paired phone |
 | GET | `/api/care/groups/:id/doses` | session | The dose log, newest first (at most 500) |
 | GET | `/api/care/groups/:id/alerts` | session | The alerts, newest first (at most 200) |
+| GET | `/api/care/groups/:id/messages` | session | The conversation with the person: the latest 60 messages, oldest first |
+| POST | `/api/care/groups/:id/messages` | session | Send a message to the person |
+| POST | `/api/care/groups/:id/messages/read` | session | Mark the person's messages as read |
 | POST | `/api/care/groups/:id/alerts/:aid/ack` | session | Acknowledge an alert |
 | POST | `/api/device/pair` | none | Pair the person's phone with the family's code |
 | GET | `/api/device/plan` | device | What the phone needs to run the dose dialogue: person, language, consent, medicines |
 | POST | `/api/device/doses` | device | Record that a dose was taken |
 | POST | `/api/device/alerts` | device | Raise an alert for the family |
+| GET | `/api/device/messages` | device | The conversation with the family: the latest 60 messages, oldest first |
+| POST | `/api/device/messages` | device | The person sends a message to the family |
+| POST | `/api/device/messages/read` | device | Mark the family's messages as read |
 | POST | `/api/device/medicines` | device | The person adds a medicine to their own list |
 | GET | `/api/care/groups/:id/events` | session | Live events for the family: a server-sent-events stream |
 | GET | `/api/care/groups/:id/poll` | session | The same events by long polling |
@@ -755,6 +761,153 @@ With the typed client (`@kaabil/contract`)
 client.family.alerts(groupId)
 ```
 
+### `GET /api/care/groups/:id/messages`
+
+**The conversation with the person: the latest 60 messages, oldest first**
+
+Who may call it: a signed-in family member (session cookie).
+
+Path parameters
+
+| Name | Meaning |
+|---|---|
+| `id` | The care group id: from POST /api/care/groups or GET /api/care/me |
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `messages` | array of object | yes |  |
+| `messages[].id` | string | yes |  |
+| `messages[].from` | one of "family", "person" | yes |  |
+| `messages[].by` | string | yes | up to 80 characters |
+| `messages[].text` | string | yes | 1 to 300 characters |
+| `messages[].at` | number | yes |  |
+| `messages[].read` | boolean | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | There is no signed-in session |
+| 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
+
+With curl
+
+```bash
+curl -s -b cookies.txt "$BASE/api/care/groups/$GROUP_ID/messages"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.family.messages(groupId)
+```
+
+### `POST /api/care/groups/:id/messages`
+
+**Send a message to the person**
+
+Who may call it: a signed-in family member (session cookie).
+
+Short text (up to 300 characters). It is shown as text on the person's phone and sent to the other family members live as a `message` event. The group keeps its last 200 messages. A viewer can read but not send.
+
+Path parameters
+
+| Name | Meaning |
+|---|---|
+| `id` | The care group id: from POST /api/care/groups or GET /api/care/me |
+
+Request body
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `text` | string | yes | 1 to 300 characters |
+
+Example
+
+```json
+{
+  "text": "Did you take your tablet?"
+}
+```
+
+Success: **201**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `from` | one of "family", "person" | yes |  |
+| `by` | string | yes | up to 80 characters |
+| `text` | string | yes | 1 to 300 characters |
+| `at` | number | yes |  |
+| `read` | boolean | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | There is no signed-in session |
+| 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
+| 400 | The body is not valid JSON or does not match the schema (unknown fields are refused) |
+| 429 | More than 20 messages in a minute from this person (`rate_limited`) |
+| 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
+
+With curl
+
+```bash
+curl -s -X POST -b cookies.txt -H "Origin: $BASE" -H "Content-Type: application/json" -d '{"text":"Did you take your tablet?"}' "$BASE/api/care/groups/$GROUP_ID/messages"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.family.sendMessage(groupId, text)
+```
+
+### `POST /api/care/groups/:id/messages/read`
+
+**Mark the person's messages as read**
+
+Who may call it: a signed-in family member (session cookie).
+
+The person sees them as "seen". Only messages the person wrote are marked.
+
+Path parameters
+
+| Name | Meaning |
+|---|---|
+| `id` | The care group id: from POST /api/care/groups or GET /api/care/me |
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `ok` | true | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | There is no signed-in session |
+| 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
+| 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
+
+With curl
+
+```bash
+curl -s -X POST -b cookies.txt -H "Origin: $BASE" "$BASE/api/care/groups/$GROUP_ID/messages/read"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.family.markMessagesRead(groupId)
+```
+
 ### `POST /api/care/groups/:id/alerts/:aid/ack`
 
 **Acknowledge an alert**
@@ -1037,6 +1190,127 @@ With the typed client (`@kaabil/contract`)
 client.device.postAlert({ kind, atMs })
 ```
 
+### `GET /api/device/messages`
+
+**The conversation with the family: the latest 60 messages, oldest first**
+
+Who may call it: the person's paired phone (`Authorization: Bearer <device token>`).
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `messages` | array of object | yes |  |
+| `messages[].id` | string | yes |  |
+| `messages[].from` | one of "family", "person" | yes |  |
+| `messages[].by` | string | yes | up to 80 characters |
+| `messages[].text` | string | yes | 1 to 300 characters |
+| `messages[].at` | number | yes |  |
+| `messages[].read` | boolean | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The device token is missing, malformed, revoked or unknown |
+
+With curl
+
+```bash
+curl -s -H "Authorization: Bearer $DEVICE_TOKEN" "$BASE/api/device/messages"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.device.messages()
+```
+
+### `POST /api/device/messages`
+
+**The person sends a message to the family**
+
+Who may call it: the person's paired phone (`Authorization: Bearer <device token>`).
+
+Short text (up to 300 characters), by voice, typing or a quick reply: the phone puts it in the box and the person presses Send. The family sees it live as a `message` event. It never changes a plan, an alert or a dose.
+
+Request body
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `text` | string | yes | 1 to 300 characters |
+
+Example
+
+```json
+{
+  "text": "I am fine"
+}
+```
+
+Success: **201**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `from` | one of "family", "person" | yes |  |
+| `by` | string | yes | up to 80 characters |
+| `text` | string | yes | 1 to 300 characters |
+| `at` | number | yes |  |
+| `read` | boolean | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The device token is missing, malformed, revoked or unknown |
+| 400 | The text is empty, longer than 300 characters or invalid (`invalid_body`) |
+| 429 | More than 10 messages in a minute from this phone (`rate_limited`) |
+
+With curl
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $DEVICE_TOKEN" -H "Content-Type: application/json" -d '{"text":"I am fine"}' "$BASE/api/device/messages"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.device.sendMessage(text)
+```
+
+### `POST /api/device/messages/read`
+
+**Mark the family's messages as read**
+
+Who may call it: the person's paired phone (`Authorization: Bearer <device token>`).
+
+The family sees them as "seen". Only messages the family wrote are marked.
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `ok` | true | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The device token is missing, malformed, revoked or unknown |
+
+With curl
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $DEVICE_TOKEN" "$BASE/api/device/messages/read"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.device.markMessagesRead()
+```
+
 ### `POST /api/device/medicines`
 
 **The person adds a medicine to their own list**
@@ -1161,7 +1435,7 @@ Success: **200**
 |---|---|---|---|
 | `events` | array of object | yes |  |
 | `events[].id` | integer | yes | at least 0 |
-| `events[].event` | one of the events `dose`, `alert`, `plan`, `device`, `remind`, `voice`, `call`, `ping` | yes |  |
+| `events[].event` | one of the events `dose`, `alert`, `plan`, `device`, `remind`, `voice`, `message`, `call`, `ping` | yes |  |
 | `last` | integer | yes | at least 0 |
 
 Errors
@@ -1235,7 +1509,7 @@ Success: **200**
 |---|---|---|---|
 | `events` | array of object | yes |  |
 | `events[].id` | integer | yes | at least 0 |
-| `events[].event` | one of the events `dose`, `alert`, `plan`, `device`, `remind`, `voice`, `call`, `ping` | yes |  |
+| `events[].event` | one of the events `dose`, `alert`, `plan`, `device`, `remind`, `voice`, `message`, `call`, `ping` | yes |  |
 | `last` | integer | yes | at least 0 |
 
 Errors
