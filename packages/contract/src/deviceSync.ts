@@ -73,7 +73,9 @@ export interface Unsent {
 
 const doseInput = (d: DoseRecord): DoseInput => ({ slotId: d.slotId, medicineId: d.medicineId, atMs: Math.round(d.atMs), via: d.via });
 
-function alertInput(a: AlertRecord): AlertInput {
+type PhoneAlert = AlertRecord & { kind: Exclude<AlertRecord['kind'], 'medicine_added'> };
+
+function alertInput(a: PhoneAlert): AlertInput {
   return { kind: a.kind, atMs: Math.round(a.atMs), ...(a.slotId ? { slotId: a.slotId } : {}), ...(a.medicineId ? { medicineId: a.medicineId } : {}) };
 }
 
@@ -81,6 +83,7 @@ function alertInput(a: AlertRecord): AlertInput {
 export function unsent(state: AppState, sent: Sent): Unsent {
   return {
     doses: state.doses.filter((d) => !sent.doses.has(d.slotId)).map((d) => ({ key: d.slotId, body: doseInput(d) })),
-    alerts: state.alerts.filter((a) => !sent.alerts.has(a.id)).map((a) => ({ key: a.id, body: alertInput(a) })),
+    // `medicine_added` comes from the server; it is never something the phone reports.
+    alerts: state.alerts.filter((a): a is PhoneAlert => a.kind !== 'medicine_added' && !sent.alerts.has(a.id)).map((a) => ({ key: a.id, body: alertInput(a) })),
   };
 }

@@ -15,7 +15,11 @@ export const LangSchema = z
 export const TimeOfDaySchema = z.string().regex(HHMM, 'use HH:MM');
 export const ConsentSchema = z.object({ missedDose: z.boolean(), emergency: z.boolean() }).strict();
 export const MessageKeySchema = z.enum(MESSAGE_KEYS);
-export const AlertKindSchema = z.enum(['missed_dose', 'double_dose', 'emergency']);
+/** What a phone may raise through POST /api/device/alerts. */
+export const PhoneAlertKindSchema = z.enum(['missed_dose', 'double_dose', 'emergency']);
+/** Every kind a family member can see: the three a phone raises, and `medicine_added`, which only the server raises (when the person adds a medicine). */
+export const AlertKindSchema = z.enum(['missed_dose', 'double_dose', 'emergency', 'medicine_added']);
+export type AlertKindDto = z.infer<typeof AlertKindSchema>;
 export const ViaSchema = z.enum(['voice', 'button']);
 
 export const MedicineSchema = z
@@ -143,7 +147,7 @@ export const DoseSchema = DoseInputSchema.extend({ id: z.string(), createdAt: z.
 export type DoseDto = z.infer<typeof DoseSchema>;
 
 export const AlertInputSchema = z
-  .object({ kind: AlertKindSchema, slotId: z.string().max(120).optional(), medicineId: z.string().optional(), atMs: z.number().int().positive() })
+  .object({ kind: PhoneAlertKindSchema, slotId: z.string().max(120).optional(), medicineId: z.string().optional(), atMs: z.number().int().positive() })
   .strict();
 export type AlertInput = z.infer<typeof AlertInputSchema>;
 

@@ -182,6 +182,13 @@ export const ROUTES: RouteDoc[] = [
     response: { schema: AlertResultSchema }, status: 201,
     errors: [E.badToken, { status: 400, when: 'The time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid' }, { status: 429, when: 'More than 10 alerts in a minute from this phone (`rate_limited`); the phone tries again' }],
   },
+  {
+    method: 'POST', path: '/api/device/medicines', area: 'phone', auth: 'device', summary: 'The person adds a medicine to their own list',
+    description: 'The same body as the family\x27s add: the typed line (`Aspirin 75, OD`) or the fields. The server saves it exactly as when the family adds it, sends the new plan to every screen, and tells the family with a `medicine_added` alert (every add or change is a new alert). A medicine with the same name is updated. The person cannot remove a medicine or change the alert switches; the family keeps those.',
+    request: { schema: MedicineInputSchema, example: { line: 'Aspirin 75, OD' } },
+    response: { schema: MedicineSchema }, status: 201,
+    errors: [E.badToken, { status: 400, when: 'The line cannot be read (code `invalid_medicine`, with the reason in `message`), or the body is invalid' }, { status: 409, when: 'The group already has 60 medicines and this one is new (code `too_many_medicines`)' }, { status: 429, when: 'More than 10 medicines in a minute from this phone (`rate_limited`); the phone tries again' }]
+  },
 
   // ---- live
   {
@@ -355,6 +362,7 @@ export const CLIENT_CALLS: Record<string, string> = {
   'GET /api/device/plan': 'client.device.plan()',
   'POST /api/device/doses': 'client.device.postDose({ slotId, medicineId, atMs, via })',
   'POST /api/device/alerts': 'client.device.postAlert({ kind, atMs })',
+  'POST /api/device/medicines': 'client.device.addMedicine({ line })',
   'GET /api/device/events': 'client.device.events({ onEvent })',
   'POST /api/care/groups/:id/call': "client.family.sendCallSignal(groupId, { kind: 'ring', callId, from: 'family', withVideo: false })",
   'POST /api/device/call': "client.device.sendCallSignal({ kind: 'accept', callId, from: 'person' })",

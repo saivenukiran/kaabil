@@ -51,7 +51,8 @@ export interface DoseRecord {
   via: 'voice' | 'button';
 }
 
-export type AlertKind = 'missed_dose' | 'double_dose' | 'emergency';
+/** `medicine_added` is raised by the server when the person adds a medicine on their own phone; the dialogue never produces it and a phone never sends it. */
+export type AlertKind = 'missed_dose' | 'double_dose' | 'emergency' | 'medicine_added';
 
 export interface AlertRecord {
   id: string;

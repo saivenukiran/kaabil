@@ -6,15 +6,17 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { AlertInputSchema, CallSignalSchema, DoseInputSchema, PairRequestSchema } from '@kaabil/contract';
+import { AlertInputSchema, CallSignalSchema, DoseInputSchema, MedicineInputSchema, PairRequestSchema } from '@kaabil/contract';
 import { schema } from '@kaabil/db';
 import { createAlert } from '../alertsService';
 import { HttpError, parseBody, unauthorized } from '../http';
-import { deviceDto, doseDto, listMedicines, planFor } from '../repo';
+import { upsertMedicine } from '../medicinesService';
+import { deviceDto, doseDto, listMedicines, medicineDto, planFor } from '../repo';
 import { getIceServers } from '../iceServers';
 import { MAX_CLOCK_AHEAD_MS, MAX_PHONES_PER_GROUP, MAX_STREAMS_PER_GROUP } from '../limits';
 import { pollAnswer } from './poll';
 import { relaySignal } from './calls';
+import { publishPlan } from './care';
 import { bearer, newDeviceToken, newId, RateLimiter, sha256 } from '../security';
 import { deviceClips, getClipAudio } from '../voiceClips';
 import type { Deps } from '../types';
@@ -37,6 +39,8 @@ export function deviceRoutes(d: Deps) {
   // family with alerts (an emergency alert is not unique per slot) or filling the database. The phone retries after a 429.
   const doseLimit = new RateLimiter(30, 60_000, d.now);
   const alertLimit = new RateLimiter(10, 60_000, d.now);
+  // A person adds a medicine now and then. 10 a minute is plenty and keeps a stuck loop from filling the list and the family's alerts.
+  const medicineLimit = new RateLimiter(10, 60_000, d.now);
 
   app.post('/pair', async (c) => {
     const ip = (c.req.header('x-forwarded-for') ?? 'local').split(',')[0]?.trim() ?? 'local';
@@ -114,6 +118,20 @@ export function deviceRoutes(d: Deps) {
     notFarAhead(d, v.atMs);
     const r = await createAlert(d, dev.groupId, v, dev.id);
     return c.json(r, r.created ? 201 : 200);
+  });
+
+  // The person adds a medicine on their own phone, by voice, typing or buttons. It is saved exactly as when the family adds it,
+  // and the family is told: every add or change is a new `medicine_added` alert (the slot id carries the time, so none is lost as a duplicate).
+  // The person cannot remove a medicine or change the alert switches; the family keeps those.
+  app.post('/medicines', async (c) => {
+    const dev = c.get('device');
+    if (!medicineLimit.take(dev.id)) throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a minute.');
+    const v = await parseBody(c, MedicineInputSchema);
+    const { row, created } = await upsertMedicine(d, dev.groupId, v);
+    publishPlan(d, dev.groupId);
+    const at = d.now();
+    await createAlert(d, dev.groupId, { kind: 'medicine_added', slotId: `med:${row.id}:${at}`, medicineId: row.id, atMs: at }, dev.id);
+    return c.json(medicineDto(row), created ? 201 : 200);
   });
 
   app.get('/events', async (c) => {

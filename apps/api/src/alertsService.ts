@@ -5,14 +5,17 @@
  */
 import { and, eq, sql } from 'drizzle-orm';
 import { schema } from '@kaabil/db';
-import type { AlertInput, AlertResult } from '@kaabil/contract';
+import type { AlertInput, AlertKindDto, AlertResult } from '@kaabil/contract';
 import { alertDto, loadGroupRow } from './repo';
 import { newId } from './security';
 import type { Deps } from './types';
 
 const { alerts } = schema;
 
-export async function createAlert(d: Deps, groupId: string, input: AlertInput, deviceId: string | null): Promise<AlertResult> {
+/** What a phone sends, or what the server raises itself (a phone cannot send `medicine_added`). */
+export type NewAlert = Omit<AlertInput, 'kind'> & { kind: AlertKindDto };
+
+export async function createAlert(d: Deps, groupId: string, input: NewAlert, deviceId: string | null): Promise<AlertResult> {
   const group = await loadGroupRow(d.db, groupId);
   const needsConsent = input.kind === 'missed_dose' ? group.consentMissedDose : input.kind === 'emergency' ? group.consentEmergency : true;
   if (!needsConsent) return { created: false, reason: 'no_consent' };

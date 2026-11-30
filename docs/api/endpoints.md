@@ -27,6 +27,7 @@ Start with the [guide](README.md) for conventions (errors, sign-in, live events)
 | GET | `/api/device/plan` | device | What the phone needs to run the dose dialogue: person, language, consent, medicines |
 | POST | `/api/device/doses` | device | Record that a dose was taken |
 | POST | `/api/device/alerts` | device | Raise an alert for the family |
+| POST | `/api/device/medicines` | device | The person adds a medicine to their own list |
 | GET | `/api/care/groups/:id/events` | session | Live events for the family: a server-sent-events stream |
 | GET | `/api/care/groups/:id/poll` | session | The same events by long polling |
 | GET | `/api/device/events` | device | Live events for the person's phone: a server-sent-events stream |
@@ -726,7 +727,7 @@ Success: **200**
 |---|---|---|---|
 | `alerts` | array of object | yes |  |
 | `alerts[].id` | string | yes |  |
-| `alerts[].kind` | one of "missed_dose", "double_dose", "emergency" | yes |  |
+| `alerts[].kind` | one of "missed_dose", "double_dose", "emergency", "medicine_added" | yes |  |
 | `alerts[].slotId` | string | no |  |
 | `alerts[].medicineId` | string | no |  |
 | `alerts[].atMs` | number | yes |  |
@@ -772,7 +773,7 @@ Success: **200**
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `id` | string | yes |  |
-| `kind` | one of "missed_dose", "double_dose", "emergency" | yes |  |
+| `kind` | one of "missed_dose", "double_dose", "emergency", "medicine_added" | yes |  |
 | `slotId` | string | no |  |
 | `medicineId` | string | no |  |
 | `atMs` | number | yes |  |
@@ -994,7 +995,7 @@ Success: **201**
 | `created` | true | yes |  |
 | `alert` | object | yes | no other fields |
 | `alert.id` | string | yes |  |
-| `alert.kind` | one of "missed_dose", "double_dose", "emergency" | yes |  |
+| `alert.kind` | one of "missed_dose", "double_dose", "emergency", "medicine_added" | yes |  |
 | `alert.slotId` | string | no |  |
 | `alert.medicineId` | string | no |  |
 | `alert.atMs` | number | yes |  |
@@ -1007,7 +1008,7 @@ Success: **201**
 | `reason` | one of "no_consent", "duplicate" | yes |  |
 | `alert` | object | no | no other fields |
 | `alert.id` | string | yes |  |
-| `alert.kind` | one of "missed_dose", "double_dose", "emergency" | yes |  |
+| `alert.kind` | one of "missed_dose", "double_dose", "emergency", "medicine_added" | yes |  |
 | `alert.slotId` | string | no |  |
 | `alert.medicineId` | string | no |  |
 | `alert.atMs` | number | yes |  |
@@ -1034,6 +1035,63 @@ With the typed client (`@kaabil/contract`)
 
 ```ts
 client.device.postAlert({ kind, atMs })
+```
+
+### `POST /api/device/medicines`
+
+**The person adds a medicine to their own list**
+
+Who may call it: the person's paired phone (`Authorization: Bearer <device token>`).
+
+The same body as the family's add: the typed line (`Aspirin 75, OD`) or the fields. The server saves it exactly as when the family adds it, sends the new plan to every screen, and tells the family with a `medicine_added` alert (every add or change is a new alert). A medicine with the same name is updated. The person cannot remove a medicine or change the alert switches; the family keeps those.
+
+Request body
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `option 1` | object | no | send exactly one of the options |
+| `line` | string | yes | 1 to 120 characters |
+| `option 2` | object | no | send exactly one of the options |
+| `name` | string | yes | 1 to 80 characters |
+| `strength` | string | yes | up to 20 characters |
+| `times` | array of string | yes | 1 to 6 items. each item: matches `^([01]\d|2[0-3]):[0-5]\d$` |
+
+Example
+
+```json
+{
+  "line": "Aspirin 75, OD"
+}
+```
+
+Success: **201**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | yes | at least 1 character |
+| `name` | string | yes | 1 to 80 characters |
+| `strength` | string | yes | up to 20 characters |
+| `times` | array of string | yes | 1 to 6 items. each item: matches `^([01]\d|2[0-3]):[0-5]\d$` |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The device token is missing, malformed, revoked or unknown |
+| 400 | The line cannot be read (code `invalid_medicine`, with the reason in `message`), or the body is invalid |
+| 409 | The group already has 60 medicines and this one is new (code `too_many_medicines`) |
+| 429 | More than 10 medicines in a minute from this phone (`rate_limited`); the phone tries again |
+
+With curl
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $DEVICE_TOKEN" -H "Content-Type: application/json" -d '{"line":"Aspirin 75, OD"}' "$BASE/api/device/medicines"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.device.addMedicine({ line })
 ```
 
 ## Live events: streams and long polling

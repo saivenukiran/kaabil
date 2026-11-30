@@ -2,13 +2,13 @@
 import { and, count, desc, eq, gt, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { parseMedicineLine } from '@kaabil/core';
 import { CallSignalSchema, CreateGroupSchema, MedicineInputSchema, UpdateGroupSchema, type Me, type SessionInfo } from '@kaabil/contract';
 import { schema } from '@kaabil/db';
 import { allowedOrigins } from '../config';
+import { upsertMedicine } from '../medicinesService';
 import { HttpError, notFound, parseBody, unauthorized } from '../http';
 import { getIceServers } from '../iceServers';
-import { MAX_GROUPS_PER_USER, MAX_MEDICINES_PER_GROUP, MAX_STREAMS_PER_GROUP } from '../limits';
+import { MAX_GROUPS_PER_USER, MAX_STREAMS_PER_GROUP } from '../limits';
 import { relaySignal } from './calls';
 import { alertDto, doseDto, groupDto, listAlerts, listDoses, medicineDto, requireEditor, requireMember, toRole } from '../repo';
 import { pollAnswer } from './poll';
@@ -131,27 +131,9 @@ export function careRoutes(d: Deps) {
     const id = c.req.param('id');
     await requireEditor(d.db, c.get('user').id, id);
     const v = await parseBody(c, MedicineInputSchema);
-    let med: { name: string; strength: string; times: string[] };
-    if ('line' in v) {
-      const parsed = parseMedicineLine(v.line);
-      if (!parsed.ok) throw new HttpError(400, 'invalid_medicine', parsed.error);
-      med = parsed.value;
-    } else {
-      med = v;
-    }
-    const all = await d.db.select().from(medicines).where(eq(medicines.groupId, id));
-    const existing = all.find((m) => m.name.toLowerCase() === med.name.toLowerCase());
-    // Updating a medicine is always allowed; only a new one counts against the cap.
-    if (!existing && all.length >= MAX_MEDICINES_PER_GROUP) throw new HttpError(409, 'too_many_medicines', `A person can have up to ${MAX_MEDICINES_PER_GROUP} medicines. Remove one first.`);
-    let row;
-    if (existing) {
-      [row] = await d.db.update(medicines).set({ strength: med.strength, times: med.times }).where(and(eq(medicines.id, existing.id), eq(medicines.groupId, id))).returning();
-    } else {
-      [row] = await d.db.insert(medicines).values({ id: newId(), groupId: id, name: med.name, strength: med.strength, times: med.times, createdAt: new Date(d.now()) }).returning();
-    }
-    if (!row) throw new HttpError(500, 'medicine_failed', 'Could not save the medicine');
+    const { row, created } = await upsertMedicine(d, id, v);
     publishPlan(d, id);
-    return c.json(medicineDto(row), existing ? 200 : 201);
+    return c.json(medicineDto(row), created ? 201 : 200);
   });
 
   app.delete('/groups/:id/medicines/:mid', async (c) => {
