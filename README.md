@@ -1,4 +1,4 @@
-# Kaabil Hain Hum
+# Kaabil - Hain Hum
 
 A voice-first companion for people who depend on family to operate their phone: elders, people with low vision or low literacy, and patients recovering from a stroke or living with diabetes. The person talks to the app, mostly in Telugu; a relative sees what happened on a family dashboard.
 
