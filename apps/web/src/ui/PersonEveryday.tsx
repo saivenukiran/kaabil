@@ -66,13 +66,15 @@ export function ReminderCard() {
 
 const dayLine = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
 const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
+const CALL_PATH = 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z';
 
 /** The home tiles (Doop M28). On a phone only: a wide screen shows the same things on the page itself. */
 export function PersonTiles() {
   const state = useAppState();
   const extras = useExtras();
   const b = useReminders('person');
-  const first = extras.contacts[0];
+  // One Call tile per family contact, as on the wide screen (PR #51). It only opens the dialler.
+  const callable = extras.contacts.slice(0, 4);
   const unread = useThread('person').unread;
   // The next thing today, from the medicine plan and the everyday reminders together.
   const upcoming = [
@@ -85,15 +87,17 @@ export function PersonTiles() {
     <section className="home-tiles" aria-label="Everyday">
       <p className="home-greet"><b>{dayLine(b.nowMs)}</b><span>{clock(b.nowMs)}{upcoming ? ` · next: ${upcoming.label} at ${upcoming.time}` : ''}</span></p>
       <nav className="home-grid" aria-label="Everyday actions">
-        {first ? (
-          <a className="home-tile" href={telHref(first.phone)}>
-            <Glyph d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
-            <b>Call {first.name.split(' ')[0]}</b>
-            <small>{first.relation ? `${first.relation} · ` : ''}opens the dialler</small>
-          </a>
+        {callable.length > 0 ? (
+          callable.map((c) => (
+            <a key={c.phone} className="home-tile" href={telHref(c.phone)}>
+              <Glyph d={CALL_PATH} />
+              <b>Call {c.name.split(' ')[0]}</b>
+              <small>{c.relation ? `${c.relation} · ` : ''}opens the dialler</small>
+            </a>
+          ))
         ) : (
           <div className="home-tile off" aria-disabled="true">
-            <Glyph d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
+            <Glyph d={CALL_PATH} />
             <b>Call family</b>
             <small>No contact added yet</small>
           </div>

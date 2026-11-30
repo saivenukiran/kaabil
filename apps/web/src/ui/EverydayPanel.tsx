@@ -36,7 +36,7 @@ export function EverydayPanel({ name }: { name: string }) {
   };
 
   return (
-    <section className="card everyday" aria-label="Everyday reminders">
+    <section className="card ev-panel" aria-label="Everyday reminders">
       <div className="section-head">
         <h3>Everyday reminders</h3>
         <span className="small muted">{b.shared ? `Shared with ${name}'s phone` : 'This browser only (demo)'}</span>

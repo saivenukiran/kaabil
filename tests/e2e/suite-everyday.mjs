@@ -11,6 +11,8 @@ const CARD = '.reminder-card';
 const SEED = `(() => { localStorage.setItem('kaabil.web.reminders.v1', JSON.stringify({ reminders: [
   { id: 't1', title: 'Evening walk', kind: 'walk', times: ['07:50'], date: null, note: '15 minutes' },
   { id: 't2', title: 'Drink water', kind: 'water', times: ['11:00'], date: null, note: '' } ], marks: [] })); return true; })()`;
+// A saved family contact (fictional): the Call tile is one per contact, and it only opens the dialler.
+const CONTACT = `(() => { const k = 'kaabil.web.extras.v1'; let e = {}; try { e = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (x) { e = {}; } e.v = 1; e.contacts = [{ name: 'Ravi Kumar', relation: 'Son', phone: '+91 90000 00001' }, { name: 'Sita', relation: 'Daughter', phone: '+91 90000 00002' }]; localStorage.setItem(k, JSON.stringify(e)); return true; })()`;
 const SEEDED = (path) => [go('/#family'), js(SEED, true), go(path)];
 
 export const EVERYDAY = [
@@ -112,5 +114,36 @@ export const EVERYDAY = [
     name: 'EV-10 On a phone the family has an Everyday page of its own',
     tags: ['ui', 'mobile'],
     steps: [go('/family'), must(click('.family-subnav a[href="/family/everyday"]')), see(PANEL), gone('.stats'), attr('.family-subnav a[href="/family/everyday"]', 'aria-current', 'page')],
+  },
+  {
+    name: 'EV-11 On a phone each saved contact has a Call tile that only opens the dialler, and there is one set of Call tiles',
+    tags: ['ui', 'mobile'],
+    steps: [
+      go('/#family'),
+      js(CONTACT, true),
+      go('/person'),
+      count('.home-tile[href^="tel:"]', 2),
+      text('.home-tiles', 'Call Ravi'),
+      text('.home-tiles', 'Call Sita'),
+      attr('.home-tile[href^="tel:"]:nth-of-type(1)', 'href', 'tel:+919000000001'),
+      text('.home-tiles', 'opens the dialler'),
+      noText('.home-tiles', 'No contact added yet'),
+      js("getComputedStyle(document.querySelector('.person > nav.everyday')).display === 'none'", true),
+      consoleClean(),
+    ],
+  },
+  {
+    name: 'EV-12 On a wide screen the Call tiles are the ones on the page, and the family\u2019s Everyday panel stays a single column',
+    tags: ['ui'],
+    steps: [
+      go('/#family'),
+      js(CONTACT, true),
+      go('/person'),
+      count('.person > nav.everyday .tile', 2),
+      text('.person > nav.everyday', 'Call Ravi Kumar'),
+      gone('.home-grid'),
+      go('/family/everyday'),
+      js("getComputedStyle(document.querySelector('section[aria-label=\"Everyday reminders\"]')).display !== 'grid'", true),
+    ],
   },
 ];
