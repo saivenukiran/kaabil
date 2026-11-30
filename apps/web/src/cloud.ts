@@ -12,7 +12,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { advance, initialState, type AppState, type LangCode, type ParsedMedicine } from '@kaabil/core';
-import { ApiError, applyPlan, createClient, newSent, planToState, remindNow, unsent, type AlertDto, type DoseDto, type GroupDto, type Me, type StreamStatus, type UpdateGroup } from '@kaabil/contract';
+import { ApiError, applyPlan, createClient, newSent, planToState, remindNow, unsent, type AlertDto, type DoseDto, type GroupDto, type Me, type MessageDto, type StreamStatus, type UpdateGroup } from '@kaabil/contract';
 import { getState, subscribe, update } from './store';
 
 const TOKEN_KEY = 'kaabil.web.device.v1';
@@ -24,6 +24,8 @@ export interface Cloud {
   group: GroupDto | null;
   doses: DoseDto[];
   alerts: AlertDto[];
+  /** The conversation between the family and the person, oldest first (server side; the demo keeps its own, see messages.ts). */
+  messages: MessageDto[];
   live: StreamStatus | 'off';
   /** This browser is the person's phone for this group. */
   paired: string | null;
@@ -33,7 +35,7 @@ export interface Cloud {
   error: string;
 }
 
-let cloud: Cloud = { me: null, group: null, doses: [], alerts: [], live: 'off', paired: null, phoneLive: 'off', waiting: 0, error: '' };
+let cloud: Cloud = { me: null, group: null, doses: [], alerts: [], messages: [], live: 'off', paired: null, phoneLive: 'off', waiting: 0, error: '' };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Cloud>) => {
   cloud = { ...cloud, ...patch };
@@ -84,7 +86,7 @@ export async function refreshMe(): Promise<void> {
     if (id) await openGroup(id);
   } catch (e) {
     // 401 just means "not signed in"; anything else is worth showing.
-    set({ me: null, group: null, doses: [], alerts: [], live: 'off', ...(e instanceof ApiError && e.status === 401 ? {} : { error: errorText(e) }) });
+    set({ me: null, group: null, doses: [], alerts: [], messages: [], live: 'off', ...(e instanceof ApiError && e.status === 401 ? {} : { error: errorText(e) }) });
   }
 }
 
@@ -94,20 +96,21 @@ export const signOut = () => attempt(async () => {
   await client.auth.signOut();
   stopFamily?.();
   stopFamily = null;
-  set({ me: null, group: null, doses: [], alerts: [], live: 'off' });
+  set({ me: null, group: null, doses: [], alerts: [], messages: [], live: 'off' });
 });
 
 export async function openGroup(id: string): Promise<void> {
   stopFamily?.();
-  const [group, d, a] = await Promise.all([client.family.group(id), client.family.doses(id), client.family.alerts(id)]);
+  const [group, d, a, m] = await Promise.all([client.family.group(id), client.family.doses(id), client.family.alerts(id), client.family.messages(id)]);
   store.put(GROUP_KEY, id);
-  set({ group, doses: d.doses, alerts: a.alerts });
+  set({ group, doses: d.doses, alerts: a.alerts, messages: m.messages });
   stopFamily = client.family.events(id, {
     onStatus: (live) => set({ live }),
     onEvent: (e) => {
       if (e.type === 'dose' && !cloud.doses.some((x) => x.id === e.dose.id)) set({ doses: [e.dose, ...cloud.doses] });
       if (e.type === 'alert') set({ alerts: [e.alert, ...cloud.alerts.filter((x) => x.id !== e.alert.id)] });
       if (e.type === 'plan' || e.type === 'device') void client.family.group(id).then((group) => set({ group }));
+      if (e.type === 'message') set({ messages: mergeMessage(cloud.messages, e.message) });
     },
   });
 }
@@ -135,6 +138,37 @@ export const acknowledgeAlert = (alertId: string) => attempt(async () => {
 export const addMedicine = (m: ParsedMedicine) => attempt(async () => { const id = gid(); if (id) { await client.family.addMedicine(id, m); await reloadGroup(); } });
 /** The person adds a medicine on their own paired phone. The server saves it and tells the family; the new plan comes back on the live stream, and here at once. */
 export const phoneAddMedicine = (m: ParsedMedicine) => attempt(async () => { await client.device.addMedicine(m); await connectPhone(false); });
+/** A message that is already in the list is replaced (its read flag may have changed); a new one is added in time order. */
+function mergeMessage(list: MessageDto[], m: MessageDto): MessageDto[] {
+  const i = list.findIndex((x) => x.id === m.id);
+  if (i >= 0) return list.map((x) => (x.id === m.id ? m : x));
+  return [...list, m].sort((a, b) => a.at - b.at).slice(-200);
+}
+
+/** Send a message as the family (signed in, with a care group) or as the person (this browser is her paired phone). */
+export const sendMessage = (side: 'family' | 'person', text: string) => attempt(async () => {
+  if (side === 'family') {
+    const id = gid();
+    if (!id) return;
+    const m = await client.family.sendMessage(id, text);
+    set({ messages: mergeMessage(cloud.messages, m) });
+  } else {
+    const m = await client.device.sendMessage(text);
+    set({ messages: mergeMessage(cloud.messages, m) });
+  }
+});
+
+/** The reader has opened the conversation: the other side sees "seen". */
+export const markMessagesRead = (side: 'family' | 'person') => attempt(async () => {
+  if (side === 'family') {
+    const id = gid();
+    if (id) await client.family.markMessagesRead(id);
+  } else {
+    await client.device.markMessagesRead();
+  }
+  set({ messages: cloud.messages.map((m) => (m.from !== side ? { ...m, read: true } : m)) });
+});
+
 export const removeMedicine = (mid: string) => attempt(async () => { const id = gid(); if (id) { await client.family.removeMedicine(id, mid); await reloadGroup(); } });
 export const pairingCode = () => attempt(async () => { const id = gid(); return id ? client.family.createPairingCode(id) : undefined; });
 /** Uses the dev console's "remind now" (on in local and test setups, off in real deployments). */
@@ -202,7 +236,7 @@ export function unpairPhone(): void {
   store.put(TOKEN_KEY, null);
   client.device.setToken(undefined);
   stopPhoneLink();
-  set({ paired: null, phoneLive: 'off', waiting: 0 });
+  set({ paired: null, phoneLive: 'off', waiting: 0, messages: [] });
 }
 
 function stopPhoneLink() {
@@ -224,6 +258,7 @@ async function connectPhone(fresh: boolean): Promise<void> {
     sent = newSent();
     update((s) => (fresh ? planToState(plan, Date.now()) : applyPlan({ ...s, clockMs: Math.max(s.clockMs, Date.now()) }, plan)));
     set({ paired: plan.groupId });
+    void client.device.messages().then((m) => set({ messages: m.messages })).catch(() => {});
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) unpairPhone();
     set({ error: e instanceof ApiError && e.status === 401 ? 'This phone was removed by the family. Pair again with a new code.' : errorText(e) });
@@ -232,6 +267,7 @@ async function connectPhone(fresh: boolean): Promise<void> {
   stopPhone = client.device.events({
     onStatus: (phoneLive) => set({ phoneLive }),
     onEvent: (e) => {
+      if (e.type === 'message') set({ messages: mergeMessage(cloud.messages, e.message) });
       if (e.type === 'plan') void client.device.plan().then((p) => update((s) => applyPlan(s, p)));
       if (e.type === 'remind') {
         const r = remindNow(getState(), e.medicineId);

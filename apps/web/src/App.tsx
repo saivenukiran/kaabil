@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { advance, fmtTime, getLanguage, jumpTo, LANGUAGES, setLang } from '@kaabil/core';
+import { advance, fmtTime, getLanguage, initialState, jumpTo, LANGUAGES, setLang } from '@kaabil/core';
 import { FamilyScreen } from './ui/FamilyScreen';
 import { PersonScreen } from './ui/PersonScreen';
 import { Roadmap } from './ui/Roadmap';
@@ -10,12 +10,14 @@ import { Onboarding } from './ui/Onboarding';
 import { AccountScreen } from './ui/AccountScreen';
 import { Landing } from './ui/Landing';
 import { SiteFooter } from './ui/SiteFooter';
+import { ReportScreen } from './ui/ReportScreen';
+import { useThread } from './messages';
 import { isPairedDevice, useCloud } from './cloud';
 import { Icon } from './ui/parts';
 import { resetDemo, update, useAppState } from './store';
-import { resetExtras, useExtras } from './extras';
+import { resetExtras, updateExtras, useExtras } from './extras';
 
-type Tab = 'person' | 'family' | 'settings' | 'account' | 'split' | 'tests' | 'voice' | 'roadmap' | 'setup' | 'welcome';
+type Tab = 'person' | 'family' | 'settings' | 'account' | 'split' | 'tests' | 'voice' | 'roadmap' | 'setup' | 'welcome' | 'report';
 
 const MAIN: { id: Tab; label: string; icon: string }[] = [
   { id: 'person', label: 'Person', icon: 'person' },
@@ -24,6 +26,7 @@ const MAIN: { id: Tab; label: string; icon: string }[] = [
 ];
 const MORE_ALL: { id: Tab; label: string }[] = [
   { id: 'account', label: 'Account and sync' },
+  { id: 'report', label: 'Weekly report' },
   { id: 'split', label: 'Side by side' },
   { id: 'tests', label: 'Test panel' },
   { id: 'voice', label: 'Voice check' },
@@ -47,6 +50,7 @@ export function App() {
   const link = useCloud();
   const [tab, setTab] = useState<Tab>(() => fromHash() ?? (isPairedDevice() ? 'person' : 'welcome'));
   const [moreOpen, setMoreOpen] = useState(false);
+  const familyUnread = useThread('family').unread;
   useEffect(() => {
     // A link to another view (the brand, the footer) changes the hash: show that view from its top. An in-page anchor such as #how is left alone.
     const onHash = () => {
@@ -65,13 +69,19 @@ export function App() {
     window.history.replaceState(null, '', `#${t}`);
     window.scrollTo({ top: 0 });
   };
+  // One tap to see Kaabil work: the sample medicine, the clock at 08:00, her screen. Only for someone who has not set up yet (it replaces the saved plan).
+  const startDemo = () => {
+    updateExtras((e) => ({ ...e, demo: true }));
+    update(() => jumpTo(initialState(), '08:00'));
+    go('person');
+  };
   const name = state.person.name || 'Person';
   const MORE = MORE_ALL.filter((t) => extras.demo || !DEV_ONLY.includes(t.id));
   const label = (t: { id: Tab; label: string }) => (t.id === 'person' ? name : t.label);
 
   // The first page everyone sees, except the person's own paired phone. "Try Kaabil" goes to the setup the app always started with;
   // someone who has already set up gets "Open Kaabil" instead, which continues where they left off.
-  if (tab === 'welcome') return <Landing returning={extras.onboarded} onTry={() => go('setup')} onOpen={() => go('person')} onAccount={() => go('account')} />;
+  if (tab === 'welcome') return <Landing returning={extras.onboarded} onTry={() => go('setup')} onOpen={() => go('person')} onAccount={() => go('account')} onDemo={startDemo} />;
 
   return (
     <div className="app">
@@ -110,11 +120,12 @@ export function App() {
         <h1 className="sr-only">Kaabil · {tab === 'person' ? `${name}'s screen` : tab === 'setup' ? 'Setup' : [...MAIN, ...MORE_ALL].find((t) => t.id === tab)?.label}</h1>
         {tab === 'setup' && <Onboarding done={() => go('person')} openAccount={() => go('account')} />}
         {(tab === 'person' || tab === 'split') && <PersonScreen />}
-        {(tab === 'family' || tab === 'split') && <FamilyScreen openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} openAccount={() => go('account')} />}
+        {(tab === 'family' || tab === 'split') && <FamilyScreen openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} openAccount={() => go('account')} openReport={() => go('report')} />}
         {tab === 'account' && <AccountScreen openFamily={() => go('family')} openPerson={() => go('person')} />}
         {tab === 'settings' && <SettingsScreen openFamily={() => go('family')} openVoice={() => go('voice')} openSetup={() => go('setup')} />}
         {tab === 'tests' && <TestPanel />}
         {tab === 'voice' && <VoiceCheck />}
+        {tab === 'report' && <ReportScreen openFamily={() => go('family')} />}
         {tab === 'roadmap' && <Roadmap />}
       </main>
 
@@ -127,7 +138,7 @@ export function App() {
       )}
       <nav className="tabbar" aria-label="Views">
         {MAIN.map((t) => (
-          <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}><Icon name={t.icon} />{label(t)}</button>
+          <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}><Icon name={t.icon} />{label(t)}{t.id === 'family' && familyUnread > 0 && <span className="tab-badge" aria-label={`${familyUnread} new messages`}>{familyUnread}</span>}</button>
         ))}
         <button type="button" aria-expanded={moreOpen} aria-current={MORE_ALL.some((m) => m.id === tab) ? 'page' : undefined} onClick={() => setMoreOpen(!moreOpen)}><Icon name="more" />More</button>
       </nav>

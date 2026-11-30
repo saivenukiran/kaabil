@@ -515,7 +515,9 @@ main.view { animation: view-in .28s cubic-bezier(.2, .8, .2, 1) both; }
 .add-med .btn { width: 100%; }
 
 /* Anything scrolled into view (a tap, the Tab key) stops clear of the sticky top bar above and the sticky buttons below. */
-html { scroll-padding-top: 132px; scroll-padding-bottom: 220px; }
+html { scroll-padding-top: 150px; scroll-padding-bottom: 220px; }
+/* With the demo strip open the sticky header is much taller: stop further down. */
+html:has(details.demo[open]) { scroll-padding-top: 400px; }
 
 /* ---------- The brand is a link home, and every page ends with the footer ---------- */
 a.brand { text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
@@ -539,4 +541,48 @@ a.brand:hover { opacity: .8; }
 @media (min-width: 900px) {
   .site-foot { padding: 48px 32px 32px; }
   .site-foot-grid { grid-template-columns: 1.3fr 1.2fr .8fr; gap: 48px; }
+}
+
+/* ---------- The first minute: the demo guide ---------- */
+.demo-guide { margin: 0; }
+.demo-guide .small { margin-bottom: 6px; }
+.demo-guide-actions { display: grid; gap: 8px; margin: 10px 0 6px; }
+.demo-guide-actions .btn { text-decoration: none; }
+
+/* ---------- Dashboards: the person's home, the family's checklist and report, and the conversation ---------- */
+.person-home { margin: 0; }
+.plan-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.plan-item { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 14px; background: var(--surface); }
+.plan-item b { font-variant-numeric: tabular-nums; font-size: var(--t-body); }
+.plan-state { font-weight: 700; font-size: var(--t-caption); white-space: nowrap; }
+.plan-item.taken { background: var(--ok-soft); border-color: transparent; }
+.plan-item.taken .plan-state { color: var(--ok); }
+.plan-item.missed .plan-state { color: var(--danger); }
+
+.messages .section-head { flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
+.messages h3 { font-size: 20px; }
+.thread { list-style: none; margin: 8px 0; padding: 2px; display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+.msg { display: grid; gap: 2px; max-width: 86%; padding: 8px 12px; border: 1px solid var(--line-soft); border-radius: 16px; background: var(--surface); overflow-wrap: anywhere; }
+.msg.mine { align-self: flex-end; background: var(--ink); color: #fff; border-color: var(--ink); border-bottom-right-radius: 4px; }
+.msg.theirs { align-self: flex-start; background: var(--lavender); border-bottom-left-radius: 4px; }
+.msg-by { font-size: var(--t-label); font-weight: 700; letter-spacing: .6px; opacity: .85; }
+.msg-text { font-size: var(--t-small); white-space: pre-wrap; }
+.msg-meta { font-size: 12px; opacity: .8; }
+.thread-empty { padding: 8px 0; list-style: none; }
+
+.checklist ul { margin: 6px 0 0; }
+.checklist li { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: center; min-height: 44px; }
+.checklist .is-done .check-text { color: var(--muted); text-decoration: line-through; }
+.check-mark { font-weight: 800; text-align: center; }
+a.mini { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); }
+
+.tabbar button { position: relative; }
+.tab-badge { position: absolute; top: 4px; right: calc(50% - 26px); min-width: 20px; height: 20px; padding: 0 6px; display: grid; place-items: center; border-radius: 999px; background: var(--danger-solid); color: #fff; font-size: 12px; font-weight: 800; }
+
+.report-stats { margin-bottom: 4px; }
+@media print {
+  .top, .tabbar, .more-sheet, .site-foot, .no-print, details.demo { display: none !important; }
+  body, .app { background: #fff; padding-bottom: 0; }
+  .card { box-shadow: none; break-inside: avoid; }
+  main { padding: 0; max-width: none; animation: none; }
 }

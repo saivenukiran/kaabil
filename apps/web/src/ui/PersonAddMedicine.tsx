@@ -12,12 +12,14 @@ const EXAMPLES = ['Metformin 500, 1-0-1', 'Amlodipine 5, 0-0-1'];
  * server saves it and tells the family (they see it on their dashboard); otherwise it is saved on this browser only. The person
  * can add; removing a medicine and the alert switches stay with the family.
  */
-export function PersonAddMedicine({ paired }: { paired: boolean }) {
+export function PersonAddMedicine({ paired, startOpen = false }: { paired: boolean; startOpen?: boolean }) {
   const [line, setLine] = useState('');
   const [draft, setDraft] = useState<ParsedMedicine | null>(null);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
+  // The panel's contents are only in the page while it is open: a closed panel holds no buttons for the accessibility audit to trip over.
+  const [open, setOpen] = useState(startOpen);
 
   const read = () => {
     setSaved('');
@@ -45,9 +47,9 @@ export function PersonAddMedicine({ paired }: { paired: boolean }) {
   };
 
   return (
-    <details className="add-med">
+    <details className="add-med" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary>Add a medicine</summary>
-      <div className="add-med-body">
+      {open && <div className="add-med-body">
         <label htmlFor="pm-line" className="small muted">Say it or type it, like “Metformin 500, 1-0-1”</label>
         <div className="med-line">
           <DictateInput id="pm-line" value={line} placeholder="Metformin 500, 1-0-1" maxLength={120} autoComplete="off" onChange={(e) => setLine(e.target.value)} onText={(v) => setLine(v)} onKeyDown={(e) => e.key === 'Enter' && read()} />
@@ -72,7 +74,7 @@ export function PersonAddMedicine({ paired }: { paired: boolean }) {
         )}
         {saved && <p className="ok" role="status">{saved}</p>}
         <StripSoon />
-      </div>
+      </div>}
     </details>
   );
 }

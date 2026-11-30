@@ -6,6 +6,9 @@ import { useVoiceLoop } from './useVoiceLoop';
 import { useCloud } from '../cloud';
 import { Btn, Mascot, MedPhoto, PhoneIcon } from './parts';
 import { PersonAddMedicine } from './PersonAddMedicine';
+import { DemoGuide } from './DemoGuide';
+import { PersonHome } from './PersonHome';
+import { MessagesPanel } from './MessagesPanel';
 
 /**
  * The person's screen. One job at a time: start, then the current sentence and its answers,
@@ -88,10 +91,15 @@ export function PersonScreen() {
     return (
       <section className="person" data-theme={theme} aria-label="Person screen">
         <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
+        <DemoGuide />
         <div className="person-center"><Mascot size={200} /></div>
+        {state.medicines.length === 0 && <p className="notice" role="status">No medicine yet. Add one below, then press Start.</p>}
         <Btn label={words.start} sub={ui(state.lang, 'startHint')} onClick={voice.arm} lang={state.lang} />
         {/* The hint points at the demo clock: demo mode only, never on a paired phone (PR #33 UI-13). The brand label is gone from here: the top bar has it (UI-21). */}
         {!paired && extras.demo && <p className="muted small" style={{ textAlign: 'center' }}>{ui(state.lang, 'tryHint')}</p>}
+        <PersonHome state={state} />
+        <MessagesPanel side="person" other="your family" />
+        <PersonAddMedicine paired={paired} startOpen={state.medicines.length === 0} />
         <p className="disclaimer person-bottom">{ui(state.lang, 'disclaimer')}</p>
         <div className="dock">{sosButton}</div>
       </section>
@@ -110,6 +118,7 @@ export function PersonScreen() {
   return (
     <section className={`person ${needs.has('touch') ? 'big-targets' : ''}`} data-theme={theme} aria-label="Person screen">
       <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
+      <DemoGuide />
 
       {needs.has('reading') && medicine && waiting ? (
         <div className="person-center"><MedPhoto big /><p className="muted">{medicine.name} {medicine.strength} · Kaabil does not check the pill</p></div>
