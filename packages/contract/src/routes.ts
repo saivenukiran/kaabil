@@ -31,6 +31,11 @@ import {
   PairingCodeSchema,
   PlanSchema,
   PollResultSchema,
+  ReminderInputSchema,
+  ReminderListSchema,
+  ReminderMarkInputSchema,
+  ReminderMarkSchema,
+  ReminderSchema,
   RemindNowSchema,
   UpdateGroupSchema,
   VoiceOverviewSchema,
@@ -225,6 +230,37 @@ export const ROUTES: RouteDoc[] = [
     errors: [E.badToken, { status: 400, when: 'The line cannot be read (code `invalid_medicine`, with the reason in `message`), or the body is invalid' }, { status: 409, when: 'The group already has 60 medicines and this one is new (code `too_many_medicines`)' }, { status: 429, when: 'More than 10 medicines in a minute from this phone (`rate_limited`); the phone tries again' }]
   },
 
+  {
+    method: 'GET', path: '/api/care/groups/:id/reminders', area: 'family', auth: 'session', summary: 'The everyday reminders and what the person answered in the last three days',
+    description: 'Everyday reminders are small things beyond medicines: a walk, water, a meal, an appointment, a bill. `marks` holds the person\x27s answers (Done, or Not today) by reminder, local day and time; the screens show today\x27s.',
+    params: GROUP, response: { schema: ReminderListSchema }, status: 200, errors: [E.noSession, E.notYours],
+  },
+  {
+    method: 'POST', path: '/api/care/groups/:id/reminders', area: 'family', auth: 'session', summary: 'Add an everyday reminder',
+    description: 'A title (up to 60 characters), a kind (`walk`, `water`, `meal`, `appointment`, `bill`, `other`), one to six times (`HH:MM`), an optional `date` (`YYYY-MM-DD`) for a one-off such as a doctor\x27s visit (leave it out or null for every day) and an optional note (up to 120 characters). Phones get a `reminder` event. A group keeps up to 30.',
+    params: GROUP, request: { schema: ReminderInputSchema, example: { title: 'Evening walk', kind: 'walk', times: ['17:00'], note: '15 minutes' } },
+    response: { schema: ReminderSchema }, status: 201,
+    errors: [E.noSession, E.notYours, E.readOnly, E.badBody, { status: 409, when: 'The group already has 30 reminders (code `too_many_reminders`)' }, { status: 429, when: 'More than 20 changes in a minute from this person (`rate_limited`)' }, E.badOrigin],
+  },
+  {
+    method: 'DELETE', path: '/api/care/groups/:id/reminders/:rid', area: 'family', auth: 'session', summary: 'Remove an everyday reminder',
+    description: 'Its answers go with it. Phones get a `reminder` event.',
+    params: { ...GROUP, rid: 'The reminder id' }, response: { schema: OK }, status: 200,
+    errors: [E.noSession, E.notYours, E.readOnly, { status: 404, when: 'No such reminder in this group' }, E.badOrigin],
+  },
+  {
+    method: 'GET', path: '/api/device/reminders', area: 'phone', auth: 'device', summary: 'The everyday reminders and the answers of the last three days',
+    description: 'The same list the family sees. The phone works out what is due from its own clock.',
+    response: { schema: ReminderListSchema }, status: 200, errors: [E.badToken],
+  },
+  {
+    method: 'POST', path: '/api/device/reminders/:rid/mark', area: 'phone', auth: 'device', summary: 'The person answers a reminder: Done, or Not today',
+    description: 'One answer for each reminder, local day and time: answering again keeps the first answer and returns it (still 201 the first time, 200 after). The family sees it live as a `reminder` event. It raises no alert: Not today is a choice, never a problem. `day` must be within a day of the server\x27s date.',
+    params: { rid: 'The reminder id' }, request: { schema: ReminderMarkInputSchema, example: { day: '2026-11-30', time: '17:00', status: 'done' } },
+    response: { schema: ReminderMarkSchema }, status: 201,
+    errors: [E.badToken, { status: 400, when: 'The body is invalid, the time is not one of the reminder\x27s times, or the day is not today (`invalid_mark`)' }, { status: 404, when: 'No such reminder in this group' }, { status: 429, when: 'More than 30 answers in a minute from this phone (`rate_limited`)' }],
+  },
+
   // ---- live
   {
     method: 'GET', path: '/api/care/groups/:id/events', area: 'live', auth: 'session', summary: 'Live events for the family: a server-sent-events stream',
@@ -404,6 +440,11 @@ export const CLIENT_CALLS: Record<string, string> = {
   'GET /api/device/messages': 'client.device.messages()',
   'POST /api/device/messages': 'client.device.sendMessage(text)',
   'POST /api/device/messages/read': 'client.device.markMessagesRead()',
+  'GET /api/care/groups/:id/reminders': 'client.family.reminders(groupId)',
+  'POST /api/care/groups/:id/reminders': "client.family.addReminder(groupId, { title: 'Evening walk', kind: 'walk', times: ['17:00'] })",
+  'DELETE /api/care/groups/:id/reminders/:rid': 'client.family.removeReminder(groupId, reminderId)',
+  'GET /api/device/reminders': 'client.device.reminders()',
+  'POST /api/device/reminders/:rid/mark': "client.device.markReminder(reminderId, { day, time, status: 'done' })",
   'GET /api/device/events': 'client.device.events({ onEvent })',
   'POST /api/care/groups/:id/call': "client.family.sendCallSignal(groupId, { kind: 'ring', callId, from: 'family', withVideo: false })",
   'POST /api/device/call': "client.device.sendCallSignal({ kind: 'accept', callId, from: 'person' })",

@@ -5,7 +5,7 @@
  * Every object is strict: an unknown field is rejected.
  */
 import { z } from 'zod';
-import { isLangCode, MESSAGE_KEYS, type LangCode } from '@kaabil/core';
+import { isLangCode, MESSAGE_KEYS, REMINDER_KINDS, type LangCode } from '@kaabil/core';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -218,7 +218,34 @@ export const MessageInputSchema = z.object({ text: z.string().trim().min(1).max(
 export type MessageInput = z.infer<typeof MessageInputSchema>;
 export const MessageListSchema = z.object({ messages: z.array(MessageSchema) }).strict();
 
-/** Live events. Family streams get dose, alert, plan, device, voice, message, call and ping; device streams get plan, remind, voice, message, call and ping. */
+/** Everyday reminders: a walk, water, a meal, an appointment, a bill. No confirm step and no alert. `date` is null for every day. */
+const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+export const ReminderKindSchema = z.enum(REMINDER_KINDS);
+export const ReminderSchema = z
+  .object({ id: z.string(), title: z.string().min(1).max(60), kind: ReminderKindSchema, times: z.array(TimeOfDaySchema).min(1).max(6), date: z.string().regex(DAY).nullable(), note: z.string().max(120) })
+  .strict();
+export type ReminderDto = z.infer<typeof ReminderSchema>;
+export const ReminderInputSchema = z
+  .object({
+    title: z.string().trim().min(1).max(60),
+    kind: ReminderKindSchema,
+    times: z.array(TimeOfDaySchema).min(1).max(6),
+    date: z.string().regex(DAY).nullable().optional(),
+    note: z.string().trim().max(120).optional(),
+  })
+  .strict();
+export type ReminderInput = z.infer<typeof ReminderInputSchema>;
+/** The person's answer for one reminder at one time on one local day. */
+export const ReminderMarkSchema = z
+  .object({ reminderId: z.string(), day: z.string().regex(DAY), time: TimeOfDaySchema, status: z.enum(['done', 'skipped']), at: z.number() })
+  .strict();
+export type ReminderMarkDto = z.infer<typeof ReminderMarkSchema>;
+export const ReminderMarkInputSchema = z.object({ day: z.string().regex(DAY), time: TimeOfDaySchema, status: z.enum(['done', 'skipped']) }).strict();
+export type ReminderMarkInput = z.infer<typeof ReminderMarkInputSchema>;
+/** The reminders and the answers of the last three days (the screens show today's). */
+export const ReminderListSchema = z.object({ reminders: z.array(ReminderSchema), marks: z.array(ReminderMarkSchema) }).strict();
+
+/** Live events. Family streams get dose, alert, plan, device, voice, message, reminder, call and ping; device streams get plan, remind, voice, message, reminder, call and ping. */
 export const EventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('dose'), dose: DoseSchema }).strict(),
   z.object({ type: z.literal('alert'), alert: AlertSchema }).strict(),
@@ -227,6 +254,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('remind'), medicineId: z.string().optional(), at: z.number() }).strict(),
   z.object({ type: z.literal('voice'), at: z.number() }).strict(),
   z.object({ type: z.literal('message'), message: MessageSchema }).strict(),
+  z.object({ type: z.literal('reminder'), at: z.number() }).strict(),
   z.object({ type: z.literal('call'), signal: CallSignalSchema }).strict(),
   z.object({ type: z.literal('ping'), at: z.number() }).strict(),
 ]);

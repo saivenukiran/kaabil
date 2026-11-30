@@ -23,6 +23,9 @@ import {
   MessageListSchema,
   MessageSchema,
   PairResponseSchema,
+  ReminderListSchema,
+  ReminderMarkSchema,
+  ReminderSchema,
   PairingCodeSchema,
   PlanSchema,
   SttResultSchema,
@@ -33,6 +36,8 @@ import {
   type CreateGroup,
   type DoseInput,
   type MedicineInput,
+  type ReminderInput,
+  type ReminderMarkInput,
   type ServerEvent,
   type UpdateGroup,
 } from './schemas';
@@ -184,6 +189,9 @@ export function createClient(options: ClientOptions = {}) {
       messages: (id: string) => family('GET', `${g(id)}/messages`, MessageListSchema) as Promise<z.infer<typeof MessageListSchema>>,
       sendMessage: (id: string, text: string) => family('POST', `${g(id)}/messages`, MessageSchema, { text }) as Promise<z.infer<typeof MessageSchema>>,
       markMessagesRead: (id: string) => family('POST', `${g(id)}/messages/read`, Ok),
+      reminders: (id: string) => family('GET', `${g(id)}/reminders`, ReminderListSchema) as Promise<z.infer<typeof ReminderListSchema>>,
+      addReminder: (id: string, v: ReminderInput) => family('POST', `${g(id)}/reminders`, ReminderSchema, v) as Promise<z.infer<typeof ReminderSchema>>,
+      removeReminder: (id: string, reminderId: string) => family('DELETE', `${g(id)}/reminders/${encodeURIComponent(reminderId)}`, Ok),
       acknowledge: (id: string, alertId: string) => family('POST', `${g(id)}/alerts/${encodeURIComponent(alertId)}/ack`, AlertSchema) as Promise<z.infer<typeof AlertSchema>>,
       /** Returns a function that closes the stream. Reconnects by itself. */
       events: (id: string, h: EventHandlers) => stream(`${g(id)}/events`, {}, h, `${g(id)}/poll`),
@@ -218,6 +226,9 @@ export function createClient(options: ClientOptions = {}) {
       messages: () => device('GET', '/api/device/messages', MessageListSchema) as Promise<z.infer<typeof MessageListSchema>>,
       sendMessage: (text: string) => device('POST', '/api/device/messages', MessageSchema, { text }) as Promise<z.infer<typeof MessageSchema>>,
       markMessagesRead: () => device('POST', '/api/device/messages/read', Ok, {}),
+      reminders: () => device('GET', '/api/device/reminders', ReminderListSchema) as Promise<z.infer<typeof ReminderListSchema>>,
+      /** The person's answer for one reminder: Done, or Not today. The family sees it live. */
+      markReminder: (reminderId: string, v: ReminderMarkInput) => device('POST', `/api/device/reminders/${encodeURIComponent(reminderId)}/mark`, ReminderMarkSchema, v) as Promise<z.infer<typeof ReminderMarkSchema>>,
       /** The person adds a medicine to their own list; the family is told. */
       addMedicine: (v: MedicineInput) => device('POST', '/api/device/medicines', MedicineSchema, v) as Promise<z.infer<typeof MedicineSchema>>,
       events: (h: EventHandlers) => stream('/api/device/events', deviceHeaders(), h, '/api/device/poll'),

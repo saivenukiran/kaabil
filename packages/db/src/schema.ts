@@ -278,3 +278,47 @@ export const messages = pgTable(
   },
   (t) => [index('messages_group_time_idx').on(t.groupId, t.createdAt)],
 );
+
+// ---- Everyday reminders ----------------------------------------------------------------------
+
+/**
+ * A small thing the family sets up beyond medicines: a walk, water, a meal, an appointment, a bill. No confirm step and no alert.
+ * `date` is set for a one-off ("2026-12-02") and null for every day.
+ */
+export const reminders = pgTable(
+  'reminders',
+  {
+    id: text('id').primaryKey(),
+    groupId: text('group_id')
+      .notNull()
+      .references(() => careGroups.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    kind: text('kind').notNull(),
+    times: jsonb('times').$type<string[]>().notNull(),
+    date: text('date'),
+    note: text('note').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('reminders_group_idx').on(t.groupId)],
+);
+
+/** The person's answer for one reminder at one time on one day: Done, or Not today. The unique key makes a retry harmless. */
+export const reminderMarks = pgTable(
+  'reminder_marks',
+  {
+    id: text('id').primaryKey(),
+    groupId: text('group_id')
+      .notNull()
+      .references(() => careGroups.id, { onDelete: 'cascade' }),
+    reminderId: text('reminder_id')
+      .notNull()
+      .references(() => reminders.id, { onDelete: 'cascade' }),
+    day: text('day').notNull(),
+    time: text('time').notNull(),
+    status: text('status').notNull(),
+    atMs: bigint('at_ms', { mode: 'number' }).notNull(),
+    deviceId: text('device_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('reminder_mark_slot_idx').on(t.reminderId, t.day, t.time), index('reminder_mark_group_time_idx').on(t.groupId, t.atMs)],
+);
