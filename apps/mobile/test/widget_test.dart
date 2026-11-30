@@ -184,8 +184,10 @@ void main() {
     await tap(find.text('ప్రారంభించు'));
     expect(app.phase, Phase.speaking);
     await tester.pump(const Duration(seconds: 3));
-    expect(find.text('వింటున్నాను'), findsOneWidget);
-    await tap(find.text('వేసుకున్నాను'));
+    // The reminder rings as an alarm (M26): the time first, and its answers as buttons.
+    expect(app.phase, Phase.listening);
+    expect(find.text('Morning dose · on schedule'), findsOneWidget);
+    await tap(find.text('వేసుకున్నాను').last);
     expect(find.text('నమోదు చేయనా?'), findsOneWidget);
     await tap(find.text('అవును'));
     expect(app.doses.first.state, DoseState.taken);
@@ -253,8 +255,8 @@ void main() {
     expect(app.said, contains('Metformin 500'));
     expect(app.said, contains('दवा लेने का समय है'));
     await tester.pump(const Duration(seconds: 3));
-    expect(find.text(hi.listening), findsOneWidget);
-    await tap(find.text(hi.claim));
+    expect(app.phase, Phase.listening);
+    await tap(find.text(hi.claim).last);
     expect(find.text(hi.say('confirm_log')), findsOneWidget);
     await tester.pump(const Duration(seconds: 3)); // Kaabil finishes asking
   });
