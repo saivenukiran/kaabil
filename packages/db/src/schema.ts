@@ -256,3 +256,25 @@ export const voiceClips = pgTable(
   },
   (t) => [uniqueIndex('voice_group_lang_hash_idx').on(t.groupId, t.lang, t.textHash)],
 );
+
+/**
+ * What the family and the person say to each other: short text, in both directions. The server keeps the last 200 of a group.
+ * `readAt` is when the OTHER side first saw it, so each side can show what has not been read.
+ */
+export const messages = pgTable(
+  'messages',
+  {
+    id: text('id').primaryKey(),
+    groupId: text('group_id')
+      .notNull()
+      .references(() => careGroups.id, { onDelete: 'cascade' }),
+    /** 'family' or 'person' */
+    fromSide: text('from_side').notNull(),
+    /** Who wrote it, as shown: the family member's name, or the person's. */
+    byName: text('by_name').notNull(),
+    text: text('text').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    readAt: timestamp('read_at', { withTimezone: true }),
+  },
+  (t) => [index('messages_group_time_idx').on(t.groupId, t.createdAt)],
+);

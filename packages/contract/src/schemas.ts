@@ -209,7 +209,16 @@ export const IceServersSchema = z
   .strict();
 export type IceServers = z.infer<typeof IceServersSchema>;
 
-/** Live events. Family streams get dose, alert, plan, device, voice, call and ping; device streams get plan, remind, voice, call and ping. */
+/** One message between the family and the person. `read` is true once the OTHER side has opened it. */
+export const MessageSchema = z
+  .object({ id: z.string(), from: z.enum(['family', 'person']), by: z.string().max(80), text: z.string().min(1).max(300), at: z.number(), read: z.boolean() })
+  .strict();
+export type MessageDto = z.infer<typeof MessageSchema>;
+export const MessageInputSchema = z.object({ text: z.string().trim().min(1).max(300) }).strict();
+export type MessageInput = z.infer<typeof MessageInputSchema>;
+export const MessageListSchema = z.object({ messages: z.array(MessageSchema) }).strict();
+
+/** Live events. Family streams get dose, alert, plan, device, voice, message, call and ping; device streams get plan, remind, voice, message, call and ping. */
 export const EventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('dose'), dose: DoseSchema }).strict(),
   z.object({ type: z.literal('alert'), alert: AlertSchema }).strict(),
@@ -217,6 +226,7 @@ export const EventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('device'), device: DeviceSchema.nullable(), removedId: z.string().optional() }).strict(),
   z.object({ type: z.literal('remind'), medicineId: z.string().optional(), at: z.number() }).strict(),
   z.object({ type: z.literal('voice'), at: z.number() }).strict(),
+  z.object({ type: z.literal('message'), message: MessageSchema }).strict(),
   z.object({ type: z.literal('call'), signal: CallSignalSchema }).strict(),
   z.object({ type: z.literal('ping'), at: z.number() }).strict(),
 ]);

@@ -20,6 +20,8 @@ import {
   HealthSchema,
   MeSchema,
   MedicineSchema,
+  MessageListSchema,
+  MessageSchema,
   PairResponseSchema,
   PairingCodeSchema,
   PlanSchema,
@@ -179,6 +181,9 @@ export function createClient(options: ClientOptions = {}) {
       revokeDevice: (id: string, deviceId: string) => family('DELETE', `${g(id)}/devices/${encodeURIComponent(deviceId)}`, Ok),
       doses: (id: string, since?: number) => family('GET', `${g(id)}/doses${since ? `?since=${since}` : ''}`, DoseListSchema) as Promise<z.infer<typeof DoseListSchema>>,
       alerts: (id: string) => family('GET', `${g(id)}/alerts`, AlertListSchema) as Promise<z.infer<typeof AlertListSchema>>,
+      messages: (id: string) => family('GET', `${g(id)}/messages`, MessageListSchema) as Promise<z.infer<typeof MessageListSchema>>,
+      sendMessage: (id: string, text: string) => family('POST', `${g(id)}/messages`, MessageSchema, { text }) as Promise<z.infer<typeof MessageSchema>>,
+      markMessagesRead: (id: string) => family('POST', `${g(id)}/messages/read`, Ok),
       acknowledge: (id: string, alertId: string) => family('POST', `${g(id)}/alerts/${encodeURIComponent(alertId)}/ack`, AlertSchema) as Promise<z.infer<typeof AlertSchema>>,
       /** Returns a function that closes the stream. Reconnects by itself. */
       events: (id: string, h: EventHandlers) => stream(`${g(id)}/events`, {}, h, `${g(id)}/poll`),
@@ -210,6 +215,9 @@ export function createClient(options: ClientOptions = {}) {
       plan: () => device('GET', '/api/device/plan', PlanSchema) as Promise<z.infer<typeof PlanSchema>>,
       postDose: (v: DoseInput) => device('POST', '/api/device/doses', DoseSchema, v) as Promise<z.infer<typeof DoseSchema>>,
       postAlert: (v: AlertInput) => device('POST', '/api/device/alerts', AlertResultSchema, v) as Promise<z.infer<typeof AlertResultSchema>>,
+      messages: () => device('GET', '/api/device/messages', MessageListSchema) as Promise<z.infer<typeof MessageListSchema>>,
+      sendMessage: (text: string) => device('POST', '/api/device/messages', MessageSchema, { text }) as Promise<z.infer<typeof MessageSchema>>,
+      markMessagesRead: () => device('POST', '/api/device/messages/read', Ok, {}),
       /** The person adds a medicine to their own list; the family is told. */
       addMedicine: (v: MedicineInput) => device('POST', '/api/device/medicines', MedicineSchema, v) as Promise<z.infer<typeof MedicineSchema>>,
       events: (h: EventHandlers) => stream('/api/device/events', deviceHeaders(), h, '/api/device/poll'),
