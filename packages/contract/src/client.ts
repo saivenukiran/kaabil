@@ -210,6 +210,8 @@ export function createClient(options: ClientOptions = {}) {
       plan: () => device('GET', '/api/device/plan', PlanSchema) as Promise<z.infer<typeof PlanSchema>>,
       postDose: (v: DoseInput) => device('POST', '/api/device/doses', DoseSchema, v) as Promise<z.infer<typeof DoseSchema>>,
       postAlert: (v: AlertInput) => device('POST', '/api/device/alerts', AlertResultSchema, v) as Promise<z.infer<typeof AlertResultSchema>>,
+      /** The person adds a medicine to their own list; the family is told. */
+      addMedicine: (v: MedicineInput) => device('POST', '/api/device/medicines', MedicineSchema, v) as Promise<z.infer<typeof MedicineSchema>>,
       events: (h: EventHandlers) => stream('/api/device/events', deviceHeaders(), h, '/api/device/poll'),
       /** The recordings the family made, to match against what this phone is about to say. */
       /** Calls: send a signalling message to the family, and ask which servers to use to connect. */

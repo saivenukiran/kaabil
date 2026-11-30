@@ -2,6 +2,7 @@ import { deleteAllData, LANGUAGES, setConsent, setLang, type LangCode } from '@k
 import { update, useAppState } from '../store';
 import { type Contact, NEED_TEXT, NEEDS, resetExtras, type Theme, toggleNeed, updateExtras, useExtras } from '../extras';
 import { Btn, Switch } from './parts';
+import { DictateInput } from './Dictate';
 import * as cloud from '../cloud';
 
 const THEMES: { id: Theme; label: string }[] = [
@@ -16,8 +17,8 @@ function ContactRow({ c, i }: { c: Contact; i: number }) {
   return (
     <div className="draft">
       <div className="row">
-        <label>Name <input value={c.name} onChange={(e) => set({ name: e.target.value })} /></label>
-        <label>Relation <input value={c.relation} onChange={(e) => set({ relation: e.target.value })} placeholder="son, daughter…" /></label>
+        <label>Name <DictateInput value={c.name} autoComplete="off" onChange={(e) => set({ name: e.target.value })} onText={(v) => set({ name: v })} /></label>
+        <label>Relation <DictateInput value={c.relation} autoComplete="off" onChange={(e) => set({ relation: e.target.value })} onText={(v) => set({ relation: v })} placeholder="son, daughter…" /></label>
       </div>
       <label>Phone number <input type="tel" inputMode="tel" value={c.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+91 98480 12345" /></label>
       <button type="button" className="link-button" onClick={() => updateExtras((e) => ({ ...e, contacts: e.contacts.filter((_, j) => j !== i) }))}>Remove contact</button>
@@ -94,14 +95,14 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
             <h3>Emergency card</h3>
             <p className="small muted" style={{ marginBottom: 4 }}>What a helper sees under the 112 button. Fill only what you know; health facts are shown “as reported”.</p>
             <div className="row">
-              <label>Full name <input value={card.fullName} onChange={(e) => setCard({ fullName: e.target.value })} placeholder="Saraswathi K." /></label>
+              <label>Full name <DictateInput value={card.fullName} autoComplete="off" onChange={(e) => setCard({ fullName: e.target.value })} onText={(v) => setCard({ fullName: v })} placeholder="Saraswathi K." /></label>
               <label style={{ flex: '0 0 96px', minWidth: 96 }}>Age <input inputMode="numeric" value={card.age} onChange={(e) => setCard({ age: e.target.value })} /></label>
             </div>
             <div className="row">
-              <label>Blood group <input value={card.bloodGroup} onChange={(e) => setCard({ bloodGroup: e.target.value })} placeholder="Not recorded" /></label>
-              <label>Allergies <input value={card.allergies} onChange={(e) => setCard({ allergies: e.target.value })} placeholder="None recorded" /></label>
+              <label>Blood group <DictateInput value={card.bloodGroup} autoComplete="off" onChange={(e) => setCard({ bloodGroup: e.target.value })} onText={(v) => setCard({ bloodGroup: v })} placeholder="Not recorded" /></label>
+              <label>Allergies <DictateInput value={card.allergies} append autoComplete="off" onChange={(e) => setCard({ allergies: e.target.value })} onText={(v) => setCard({ allergies: v })} placeholder="None recorded" /></label>
             </div>
-            <label>Conditions <input value={card.conditions} onChange={(e) => setCard({ conditions: e.target.value })} placeholder="Type 2 diabetes" /></label>
+            <label>Conditions <DictateInput value={card.conditions} append autoComplete="off" onChange={(e) => setCard({ conditions: e.target.value })} onText={(v) => setCard({ conditions: v })} placeholder="Type 2 diabetes" /></label>
             <p className="lbl" style={{ marginTop: 14 }}>Call family · up to 2, plus 112</p>
             {extras.contacts.map((c, i) => <ContactRow key={i} c={c} i={i} />)}
             {extras.contacts.length < 2 && (

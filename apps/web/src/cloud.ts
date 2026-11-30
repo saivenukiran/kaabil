@@ -133,6 +133,8 @@ export const acknowledgeAlert = (alertId: string) => attempt(async () => {
   set({ alerts: cloud.alerts.map((x) => (x.id === a.id ? a : x)) });
 });
 export const addMedicine = (m: ParsedMedicine) => attempt(async () => { const id = gid(); if (id) { await client.family.addMedicine(id, m); await reloadGroup(); } });
+/** The person adds a medicine on their own paired phone. The server saves it and tells the family; the new plan comes back on the live stream, and here at once. */
+export const phoneAddMedicine = (m: ParsedMedicine) => attempt(async () => { await client.device.addMedicine(m); await connectPhone(false); });
 export const removeMedicine = (mid: string) => attempt(async () => { const id = gid(); if (id) { await client.family.removeMedicine(id, mid); await reloadGroup(); } });
 export const pairingCode = () => attempt(async () => { const id = gid(); return id ? client.family.createPairingCode(id) : undefined; });
 /** Uses the dev console's "remind now" (on in local and test setups, off in real deployments). */

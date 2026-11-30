@@ -9,6 +9,7 @@ import { SettingsScreen } from './ui/SettingsScreen';
 import { Onboarding } from './ui/Onboarding';
 import { AccountScreen } from './ui/AccountScreen';
 import { Landing } from './ui/Landing';
+import { SiteFooter } from './ui/SiteFooter';
 import { isPairedDevice, useCloud } from './cloud';
 import { Icon } from './ui/parts';
 import { resetDemo, update, useAppState } from './store';
@@ -47,7 +48,14 @@ export function App() {
   const [tab, setTab] = useState<Tab>(() => fromHash() ?? (isPairedDevice() ? 'person' : 'welcome'));
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => {
-    const onHash = () => setTab((t) => fromHash() ?? t);
+    // A link to another view (the brand, the footer) changes the hash: show that view from its top. An in-page anchor such as #how is left alone.
+    const onHash = () => {
+      const h = fromHash();
+      if (!h) return;
+      setTab(h);
+      setMoreOpen(false);
+      window.scrollTo({ top: 0 });
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -63,13 +71,13 @@ export function App() {
 
   // The first page everyone sees, except the person's own paired phone. "Try Kaabil" goes to the setup the app always started with;
   // someone who has already set up gets "Open Kaabil" instead, which continues where they left off.
-  if (tab === 'welcome') return <Landing returning={extras.onboarded} onTry={() => go('setup')} onOpen={() => go('person')} />;
+  if (tab === 'welcome') return <Landing returning={extras.onboarded} onTry={() => go('setup')} onOpen={() => go('person')} onAccount={() => go('account')} />;
 
   return (
     <div className="app">
       <header className="top">
         <div className="top-row">
-          <span className="brand">kaabil{extras.demo && <small>PROTOTYPE</small>}</span>
+          <a className="brand" href="#welcome" title="Back to the main page">kaabil{extras.demo && <small>PROTOTYPE</small>}</a>
           <nav className="top-nav" aria-label="Views">
             {[...MAIN, ...MORE].map((t) => (
               <button key={t.id} type="button" className={`pill-btn ${tab === t.id ? 'active' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
@@ -97,10 +105,10 @@ export function App() {
         </details>}
       </header>
 
-      <main className={tab === 'split' ? 'split' : ''}>
+      <main key={tab} className={`view ${tab === 'split' ? 'split' : ''}`.trim()}>
         {/* One page title per view for screen readers (PR #33 UI-02); the screens keep their visible h2s. */}
         <h1 className="sr-only">Kaabil · {tab === 'person' ? `${name}'s screen` : tab === 'setup' ? 'Setup' : [...MAIN, ...MORE_ALL].find((t) => t.id === tab)?.label}</h1>
-        {tab === 'setup' && <Onboarding done={() => go('person')} />}
+        {tab === 'setup' && <Onboarding done={() => go('person')} openAccount={() => go('account')} />}
         {(tab === 'person' || tab === 'split') && <PersonScreen />}
         {(tab === 'family' || tab === 'split') && <FamilyScreen openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} openAccount={() => go('account')} />}
         {tab === 'account' && <AccountScreen openFamily={() => go('family')} openPerson={() => go('person')} />}
@@ -109,6 +117,8 @@ export function App() {
         {tab === 'voice' && <VoiceCheck />}
         {tab === 'roadmap' && <Roadmap />}
       </main>
+
+      <SiteFooter />
 
       {moreOpen && (
         <div className="more-sheet" role="menu" aria-label="More views">

@@ -1,11 +1,13 @@
 // The first-run setup a family member does: who, about her, what is hard, the medicines. Includes the
 // medicine line parser from the outside (what is accepted, what is refused with a message) and input that
 // should never be trusted (markup, very long text, other scripts).
-import { ONBOARD_BACK, ONBOARD_NEXT, SECTION, attr, clear, click, consoleClean, count, disabled, enabled, fill, go, js, key, pick, remember, see, gone, setField, stored, text, value, wait, tap } from './lib.mjs';
+import { noText, ONBOARD_BACK, ONBOARD_NEXT, SECTION, attr, clear, click, consoleClean, count, disabled, enabled, fill, go, js, key, pick, remember, see, gone, setField, stored, text, value, wait, tap } from './lib.mjs';
 
 const STEP = (n) => text('.onboard .eyebrow', `Step ${n} of 4`);
-const toStep = (n) => Array.from({ length: n - 1 }, () => tap(ONBOARD_NEXT)).flat();
-const READ = '.onboard .typed button';
+const NAME = '.onboard label:nth-of-type(1) input';
+// Step 2 will not go on without a name, so a script that walks past it gives one.
+const toStep = (n) => Array.from({ length: n - 1 }, (_, i) => (i === 1 ? [fill(NAME, 'Savitri'), ...tap(ONBOARD_NEXT)] : tap(ONBOARD_NEXT))).flat();
+const READ = '.onboard .typed > button';
 const MED = '#ob-med';
 
 export const SETUP = [
@@ -16,6 +18,7 @@ export const SETUP = [
       go('/'),
       STEP(1), text('.onboard .eyebrow', 'Who is setting up'),
       ...tap(ONBOARD_NEXT), STEP(2), text('.onboard h2.title', 'Who is Kaabil for?'), count('.stepper i.on', 2),
+      fill(NAME, 'Savitri'),
       ...tap(ONBOARD_NEXT), STEP(3), text('.onboard h2.title', 'What is hard for'), count('.stepper i.on', 3),
       ...tap(ONBOARD_NEXT), STEP(4), text('.onboard h2.title', 'medicines'), count('.stepper i.on', 4),
       text('.onboard .btn.ink', 'Save and finish'),
@@ -86,6 +89,8 @@ export const SETUP = [
     steps: [
       go('/'),
       ...toStep(4),
+      value(MED, ''),
+      click('.chips .chip:nth-child(1)'),
       value(MED, 'Metformin 500, 1-0-1'),
       click(READ),
       text('.draft', 'Kaabil understood'),
@@ -130,6 +135,7 @@ export const SETUP = [
     steps: [
       go('/'),
       ...toStep(4),
+      fill(MED, 'Aspirin 75, OD'),
       click(READ),
       enabled('.onboard .btn.ink'),
       clear('.draft input[type="time"]:nth-of-type(1)'),
@@ -238,5 +244,52 @@ export const SETUP = [
       ...tap(ONBOARD_NEXT),
       value('.onboard label:nth-of-type(1) input', 'Parvati'),
     ],
+  },
+  {
+    name: 'OB-15 Step 2 does not go on without a name',
+    tags: ['ui', 'smoke'],
+    steps: [go('/'), ...tap(ONBOARD_NEXT), STEP(2), disabled(ONBOARD_NEXT), text('.step-in', 'Add a name'), fill(NAME, 'Savitri'), enabled(ONBOARD_NEXT), ...tap(ONBOARD_NEXT), STEP(3)],
+  },
+  {
+    name: 'OB-16 Step 4: several medicines can be added, one after the other, and one removed',
+    tags: ['ui', 'smoke'],
+    steps: [
+      go('/'),
+      ...toStep(4),
+      fill(MED, 'Aspirin 75, OD'), click(READ), ...tap('.draft .btn-row .btn'),
+      value(MED, ''), gone('.draft'),
+      text('[aria-label="Medicines added"]', 'Aspirin 75'),
+      fill(MED, 'Amlodipine 5, 0-0-1'), click(READ), ...tap('.draft .btn-row .btn'),
+      text('[aria-label="Medicines added"]', 'Amlodipine 5'),
+      text('[aria-label="Medicines added"]', 'Aspirin 75'),
+      click('.med-saved:nth-child(2) .mini.danger'),
+      noText('[aria-label="Medicines added"]', 'Aspirin'),
+      text('[aria-label="Medicines added"]', 'Amlodipine 5'),
+    ],
+  },
+  {
+    name: 'OB-17 Step 4: the medicine strip camera says it is coming soon and does nothing',
+    tags: ['ui'],
+    steps: [go('/'), ...toStep(4), see('.strip-soon'), text('.strip-soon', 'Capture the medicine strip'), text('.strip-soon', 'Coming soon'), count('.strip-soon button', 0)],
+  },
+  {
+    name: 'OB-18 Step 2 and 4: a microphone beside the free-text fields, big enough to touch, and none on secret fields',
+    tags: ['ui', 'mobile'],
+    steps: [
+      go('/'), ...tap(ONBOARD_NEXT),
+      count('.onboard .mic', 2),
+      attr('.onboard .mic', 'aria-label', 'Speak instead of typing'),
+      js("[...document.querySelectorAll('.mic')].every((b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; })", true),
+      js("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1", true),
+      fill(NAME, 'Savitri'),
+      ...tap(ONBOARD_NEXT), ...tap(ONBOARD_NEXT),
+      STEP(4),
+      count('.onboard .mic', 1),
+    ],
+  },
+  {
+    name: 'OB-19 Step 4: "Create an account or sign in" saves the setup and opens the account page',
+    tags: ['ui'],
+    steps: [go('/'), ...toStep(4), fill(MED, 'Aspirin 75, OD'), click(READ), see('.share'), click('.share .btn'), see(SECTION.account)],
   },
 ];

@@ -1636,7 +1636,8 @@
                             "enum": [
                               "missed_dose",
                               "double_dose",
-                              "emergency"
+                              "emergency",
+                              "medicine_added"
                             ]
                           },
                           "slotId": {
@@ -1766,7 +1767,8 @@
                       "enum": [
                         "missed_dose",
                         "double_dose",
-                        "emergency"
+                        "emergency",
+                        "medicine_added"
                       ]
                     },
                     "slotId": {
@@ -2266,7 +2268,8 @@
                               "enum": [
                                 "missed_dose",
                                 "double_dose",
-                                "emergency"
+                                "emergency",
+                                "medicine_added"
                               ]
                             },
                             "slotId": {
@@ -2347,7 +2350,8 @@
                               "enum": [
                                 "missed_dose",
                                 "double_dose",
-                                "emergency"
+                                "emergency",
+                                "medicine_added"
                               ]
                             },
                             "slotId": {
@@ -2481,6 +2485,162 @@
               "example": {
                 "kind": "emergency",
                 "atMs": 1795800000000
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/device/medicines": {
+      "post": {
+        "tags": [
+          "phone"
+        ],
+        "summary": "The person adds a medicine to their own list",
+        "description": "The same body as the family's add: the typed line (`Aspirin 75, OD`) or the fields. The server saves it exactly as when the family adds it, sends the new plan to every screen, and tells the family with a `medicine_added` alert (every add or change is a new alert). A medicine with the same name is updated. The person cannot remove a medicine or change the alert switches; the family keeps those.",
+        "operationId": "postApiDeviceMedicines",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "strength": {
+                      "type": "string",
+                      "maxLength": 20
+                    },
+                    "times": {
+                      "minItems": 1,
+                      "maxItems": 6,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "strength",
+                    "times"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The line cannot be read (code `invalid_medicine`, with the reason in `message`), or the body is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The device token is missing, malformed, revoked or unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The group already has 60 medicines and this one is new (code `too_many_medicines`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "More than 10 medicines in a minute from this phone (`rate_limited`); the phone tries again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "line": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      }
+                    },
+                    "required": [
+                      "line"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "strength": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "times": {
+                        "minItems": 1,
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        }
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "strength",
+                      "times"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "example": {
+                "line": "Aspirin 75, OD"
               }
             }
           }
@@ -2686,7 +2846,8 @@
                                         "enum": [
                                           "missed_dose",
                                           "double_dose",
-                                          "emergency"
+                                          "emergency",
+                                          "medicine_added"
                                         ]
                                       },
                                       "slotId": {
@@ -3357,7 +3518,8 @@
                                         "enum": [
                                           "missed_dose",
                                           "double_dose",
-                                          "emergency"
+                                          "emergency",
+                                          "medicine_added"
                                         ]
                                       },
                                       "slotId": {

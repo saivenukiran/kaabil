@@ -13,6 +13,23 @@ function isState(x: unknown): x is AppState {
   return !!s && s.v === 1 && Array.isArray(s.medicines) && Array.isArray(s.doses) && Array.isArray(s.outbox) && typeof s.clockMs === 'number';
 }
 
+/** Demo mode (?demo in the address, or the saved switch) keeps the sample medicine. A real first visit starts with none: nobody should be shown a medicine they never added. */
+function demoMode(): boolean {
+  try {
+    const q = new URLSearchParams(window.location.search).get('demo');
+    if (q !== null) return q !== '0';
+    const raw = window.localStorage.getItem('kaabil.web.extras.v1');
+    return !!raw && (JSON.parse(raw) as { demo?: boolean }).demo === true;
+  } catch {
+    return false;
+  }
+}
+
+function fresh(): AppState {
+  const s = initialState();
+  return demoMode() ? s : { ...s, medicines: [] };
+}
+
 function load(): AppState {
   try {
     const raw = window.localStorage.getItem(KEY);
@@ -21,9 +38,9 @@ function load(): AppState {
       if (isState(parsed)) return isLangCode(parsed.lang) ? parsed : { ...parsed, lang: DEFAULT_LANG };
     }
   } catch {
-    // Storage blocked or corrupted: start from the demo seed.
+    // Storage blocked or corrupted: start again.
   }
-  return initialState();
+  return fresh();
 }
 
 let state: AppState = load();
