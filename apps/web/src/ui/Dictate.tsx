@@ -14,6 +14,21 @@ const WHY: Record<string, string> = {
   error: 'That did not work. Try again, or type.',
 };
 
+let micChecked = false;
+/** True when the browser lets this page use the microphone (it asks the person once). Remembered after a yes. */
+async function micAllowed(): Promise<boolean> {
+  if (micChecked) return true;
+  if (!navigator.mediaDevices?.getUserMedia) return true; // let the speech engine report what it cannot do
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((track) => track.stop());
+    micChecked = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function MicIcon() {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -41,7 +56,15 @@ export function DictateInput({ onText, append = false, ...input }: Props) {
   const [listening, setListening] = useState(false);
   const [note, setNote] = useState('');
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; getPort().cancel(); }, []);
+  // Marked alive on every mount, not only the first: React's development mode mounts, unmounts and mounts again, and a flag that stays false
+  // after that makes the field throw away what it heard and stay on "Listening" for ever.
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      getPort().cancel();
+    };
+  }, []);
 
   const toggle = async () => {
     if (listening) {
@@ -50,7 +73,13 @@ export function DictateInput({ onText, append = false, ...input }: Props) {
     }
     setNote('');
     setListening(true);
-    const r = await getPort().listen({ lang, timeoutMs: 9000 });
+    // Ask for the microphone first, on its own, so a permission prompt does not use up the listening time and a blocked
+    // microphone is reported at once.
+    if (!(await micAllowed())) {
+      if (alive.current) { setListening(false); setNote(WHY.denied ?? ''); }
+      return;
+    }
+    const r = await getPort().listen({ lang, timeoutMs: 10000 });
     if (!alive.current) return;
     setListening(false);
     if (r.ok) {
