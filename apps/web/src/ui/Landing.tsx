@@ -9,12 +9,14 @@ function Glyph({ children }: { children: ReactNode }) {
 const MicGlyph = () => <Glyph><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></Glyph>;
 const CheckGlyph = () => <Glyph><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16.5 9.5" /></Glyph>;
 const SirenGlyph = () => <Glyph><path d="M6 17v-4a6 6 0 0 1 12 0v4M4 20h16M12 3v2M4.5 6.5 6 8M19.5 6.5 18 8" /></Glyph>;
+const BellGlyph = () => <Glyph><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" /></Glyph>;
+const HomeGlyph = () => <Glyph><rect x="3.5" y="3.5" width="7" height="7" rx="2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2" /><rect x="3.5" y="13.5" width="7" height="7" rx="2" /><rect x="13.5" y="13.5" width="7" height="7" rx="2" /></Glyph>;
 const FamilyGlyph = () => <Glyph><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.4" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M15 15.2a4.4 4.4 0 0 1 5.5 3.8" /></Glyph>;
 
 const HOW: { title: string; text: string }[] = [
-  { title: 'The family sets up', text: 'Add the person and their medicines in one line, like "Metformin 500, 1-0-1". Nothing is saved until you confirm it.' },
+  { title: 'The family sets up', text: 'Add the person and their medicines in one line, like "Metformin 500, 1-0-1"; nothing is saved until you confirm it. Add the small things in their day too: a walk, water, an appointment.' },
   { title: "The person's phone pairs", text: 'A one-time code links their phone. No password for them to remember.' },
-  { title: 'Kaabil talks, the family knows', text: 'Kaabil says the dose is due and listens for yes or no. The family sees what was taken and what was missed.' },
+  { title: 'Kaabil talks, the family knows', text: 'Kaabil says the dose is due and listens for yes or no. For a walk or a glass of water, the person taps Done or Not today. The family sees what was taken, what was missed and which reminders were done.' },
 ];
 
 const DOES: { title: string; text: string; icon: ReactNode; big?: boolean }[] = [
@@ -22,6 +24,11 @@ const DOES: { title: string; text: string; icon: ReactNode; big?: boolean }[] = 
   { title: 'Only a clear yes counts', text: 'Hmm, "maybe" and "yes, later" are never taken as a dose. Kaabil asks again instead of guessing.', icon: <CheckGlyph /> },
   { title: 'Emergency words and a 112 button', text: 'If the person says they have chest pain or have fallen, Kaabil does not ask first. It points them to the 112 button and, if the family agreed to it, alerts the family.', icon: <SirenGlyph />, big: true },
   { title: 'A family that can follow along', text: 'Owners, members and viewers each see and change only what they should.', icon: <FamilyGlyph /> },
+];
+
+const EVERYDAY: { title: string; text: string; icon: ReactNode }[] = [
+  { title: 'Everyday reminders', text: 'A walk, water, a meal, an appointment, a bill. The person taps Done or Not today, and the family sees the answer. Skipping one is their choice, so no alarm is raised.', icon: <BellGlyph /> },
+  { title: 'A home that is simple to use', text: "Big tiles to call the family, send a message, say how they feel and see their day. Calling opens the phone's dialler; Kaabil never says it made a call.", icon: <HomeGlyph /> },
 ];
 
 /** The first page. "Try Kaabil" goes to the same setup the app always had; for someone who has set up, "Open Kaabil" continues where they left off. */
@@ -92,7 +99,7 @@ export function Landing({ returning, onTry, onOpen, onAccount, onDemo }: { retur
           <div className="landing-copy">
             <p className="landing-eyebrow">Kaabil Hain Hum</p>
             <h1 id="landing-h1" className="landing-title">A voice companion for the people we look after</h1>
-            <p className="landing-lead">Kaabil reminds your parent about their medicine, asks how they are, and tells the family when something is wrong. They only have to talk to it.</p>
+            <p className="landing-lead">Kaabil reminds your parent about their medicine and the small things in their day, and tells the family when something is wrong. They only have to talk to it, or tap a big button.</p>
             <p className="landing-te" lang="te">మాట్లాడితే చాలు. మందు సమయం గుర్తు చేస్తుంది, కుటుంబానికి తెలియజేస్తుంది.</p>
             <div className="landing-cta">
               <Btn label={label} sub={sub} tone="ink" onClick={go} />
@@ -153,12 +160,28 @@ export function Landing({ returning, onTry, onOpen, onAccount, onDemo }: { retur
           </ul>
         </section>
 
+        <section id="everyday" aria-labelledby="everyday-h2">
+          <p className="landing-kicker">Beyond medicine</p>
+          <h2 id="everyday-h2" className="landing-h2">Every day, not only medicine</h2>
+          <ul className="landing-bento landing-pair">
+            {EVERYDAY.map((d) => (
+              <li key={d.title}>
+                <span className="landing-icon">{d.icon}</span>
+                <h3>{d.title}</h3>
+                <p>{d.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <section id="safety" className="landing-trust" aria-labelledby="trust-h2">
           <h2 id="trust-h2" className="landing-h2">What Kaabil will not do</h2>
           <ul>
             <li>It is not a medical device. It gives no medical or dosing advice and does not diagnose.</li>
             <li>It never asks for an OTP, a PIN, a password or a payment, and it warns the person not to share one.</li>
             <li>It tells the family only what you agreed to when you set it up.</li>
+            <li>Skipping an everyday reminder is the person's choice. It never raises an alarm.</li>
+            <li>It does not place calls. The call button opens the phone's dialler and the person presses call.</li>
           </ul>
           <p className="landing-fine">This is a prototype. English is reviewed; Telugu and the other languages are drafts that still need a native speaker to check them.</p>
         </section>

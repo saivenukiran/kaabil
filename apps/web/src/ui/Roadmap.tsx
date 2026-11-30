@@ -7,12 +7,13 @@ type Status = 'works' | 'placeholder';
 
 const FLOWS: { name: string; status: Status; note: string }[] = [
   { name: 'Medicine reminder and dose logging', status: 'works', note: 'Voice, buttons or typing. Non-English translations are drafts; voice quality is not yet verified.' },
+  { name: 'Everyday reminders: a walk, water, a meal, an appointment, a bill', status: 'works', note: 'The family sets them, the person answers Done or Not today, the family sees it. No alert. Not read aloud in the family\u2019s own voice yet.' },
   { name: 'Family setup: "Metformin 500, 1-0-1"', status: 'works', note: 'Parsed into times, saved only after the family confirms.' },
   { name: 'Emergency phrases and SOS', status: 'works', note: '112 call button and a family alert (with consent). Never diagnoses.' },
   { name: 'Pill check by camera', status: 'placeholder', note: 'Needs a vision model and a key. Planned output: {drug, strength, confidence, unreadable}. Strength must match exactly.' },
-  { name: 'Daily check-in at 6 pm', status: 'placeholder', note: 'Planned: logs the answer; "dizzy" offers to tell family.' },
+  { name: 'Daily check-in at 6 pm', status: 'placeholder', note: 'The person can open "How I feel today" and send it to the family. The 6 pm question that Kaabil asks by itself is planned.' },
   { name: 'Link guard', status: 'placeholder', note: 'Planned: demo inbox of 10 messages, rule-scored, two Yes needed to open a simulated preview.' },
-  { name: 'Send a message to family', status: 'placeholder', note: 'Planned: speak, read back, send; the family reply is read aloud.' },
+  { name: 'Messages between the family and the person', status: 'works', note: 'Text both ways, with "seen". Speaking a message, reading it back and reading the family\u2019s reply aloud are planned.' },
   { name: 'Wake word, shake, companion mode', status: 'placeholder', note: 'Planned for the finale build.' },
   { name: 'Smartwatch feed', status: 'placeholder', note: 'Planned as a clearly labelled simulated feed.' },
   { name: 'Push notifications', status: 'placeholder', note: 'Alerts show real delivery status; push is "not set up" for now.' },

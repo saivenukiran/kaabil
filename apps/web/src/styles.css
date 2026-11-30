@@ -839,3 +839,8 @@ html:has(.landing) { scroll-behavior: smooth; }
   .family-subnav { gap: 2px; padding: 4px; }
   .family-subnav a { padding: 0 4px; min-width: 0; font-size: var(--t-caption); }
 }
+
+/* ---- Landing: the "Beyond medicine" pair ---- */
+@media (min-width: 900px) { .landing-pair li { grid-column: span 3; } }
+.landing-pair li:nth-child(1) { background: linear-gradient(155deg, #e4f1e8, #eaf2f8); }
+.landing-pair li:nth-child(2) { background: linear-gradient(155deg, #f6e6ef, #efe7fa); }
