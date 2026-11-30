@@ -1,6 +1,7 @@
 # Security headers for the screens served from this Worker. The same set nginx sends in the Docker image
-# (nginx.conf), so a phone gets the same protection on Cloudflare. Answers from /api carry the API's own headers.
+# (nginx.conf), so a phone gets the same protection on Cloudflare. HSTS only here: nginx serves plain http. Answers from /api carry the API's own headers.
 /*
+  Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY

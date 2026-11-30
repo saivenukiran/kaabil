@@ -1,5 +1,7 @@
 import { LANGUAGES, PHRASE_PACKS } from '@kaabil/core';
 import { cloudSpeechStatus } from '../voice/cloudSpeech';
+import { updateExtras, useExtras } from '../extras';
+import { Switch } from './parts';
 
 type Status = 'works' | 'placeholder';
 
@@ -18,8 +20,13 @@ const FLOWS: { name: string; status: Status; note: string }[] = [
 
 export function Roadmap() {
   const cloud = cloudSpeechStatus();
+  const extras = useExtras();
   return (
-    <section aria-label="Roadmap">
+    <section aria-label="About this prototype">
+      <h2 className="title" style={{ marginBottom: 12 }}>About this prototype</h2>
+      <div className="card">
+        <Switch title="Demo mode" hint="Demo clock and controls, the test and voice pages. For testing and judging; off for real use." checked={extras.demo} onChange={(v) => updateExtras((e) => ({ ...e, demo: v }))} />
+      </div>
       <div className="card">
         <h3>What works and what is a placeholder</h3>
         <table>

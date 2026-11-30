@@ -35,7 +35,7 @@ Without Docker (Node 24):
 pnpm install
 pnpm dev          # http://localhost:5173
 pnpm typecheck    # every package
-pnpm test             # 202 tests in packages/core, plus the tests of packages/contract and apps/api
+pnpm test             # 206 tests in packages/core, plus the tests of packages/contract and apps/api
                      # (the API tests run on an in-process Postgres: no Docker needed)
 pnpm build        # typecheck + production build into apps/web/dist
 pnpm check        # everything the pre-push guard runs
@@ -173,7 +173,7 @@ The family adds medicines with a line such as `Metformin 500, 1-0-1` (morning, n
 
 ## 7. Test coverage
 
-`pnpm test` runs 202 tests (Vitest) in `packages/core`:
+`pnpm test` runs 206 tests (Vitest) in `packages/core`:
 
 | Group | What it covers |
 |---|---|

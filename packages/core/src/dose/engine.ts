@@ -20,7 +20,7 @@ export function initialState(nowMs: number = Date.now()): AppState {
   return {
     v: 1,
     lang: DEFAULT_LANG,
-    person: { name: 'Amma', address: 'అమ్మ' },
+    person: { name: '', address: '' }, // the family fills these in setup; no made-up default (PR #33 NEW-01)
     medicines: [{ id: 'm1', name: 'Metformin', strength: '500', times: ['08:00', '21:00'] }],
     consent: { missedDose: true, emergency: true },
     clockMs: d.getTime(),
@@ -145,11 +145,12 @@ export function advance(state: AppState, minutes: number): AppState {
   return w;
 }
 
-/** Jump the demo clock to a time of day (same day, never backwards past the current time). */
+/** Jump the demo clock to the next time this time of day comes (today, or tomorrow once it has passed). Never backwards. */
 export function jumpTo(state: AppState, hhmm: string): AppState {
   const w = clone(state);
-  const target = atTimeOfDay(w.clockMs, hhmm);
-  if (target > w.clockMs) w.clockMs = target;
+  let target = atTimeOfDay(w.clockMs, hhmm);
+  if (target <= w.clockMs) target = atTimeOfDay(w.clockMs + 24 * 60 * MINUTE, hhmm);
+  w.clockMs = target;
   process(w);
   return w;
 }
@@ -249,6 +250,8 @@ export function saveMedicine(state: AppState, med: ParsedMedicine): AppState {
     existing.strength = med.strength;
     existing.times = med.times; // edits apply from the next dose
   } else {
+    // nextId is shared with alerts and messages, and the demo seeds m1, so skip ids already in use.
+    while (w.medicines.some((m) => m.id === `m${w.nextId}`)) w.nextId++;
     w.medicines.push({ id: `m${w.nextId++}`, ...med });
   }
   return w;

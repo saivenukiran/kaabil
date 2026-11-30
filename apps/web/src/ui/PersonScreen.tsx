@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { atTimeOfDay, dismiss112, getLanguage, hear, press, slotId, sos, ui } from '@kaabil/core';
+import { atTimeOfDay, dismiss112, fmtTime, getLanguage, hear, press, slotId, sos, ui } from '@kaabil/core';
 import { update, useAppState } from '../store';
 import { personTheme, telHref, useExtras } from '../extras';
 import { useVoiceLoop } from './useVoiceLoop';
+import { useCloud } from '../cloud';
 import { Btn, Mascot, MedPhoto, PhoneIcon } from './parts';
 
 /**
@@ -12,6 +13,7 @@ import { Btn, Mascot, MedPhoto, PhoneIcon } from './parts';
 export function PersonScreen() {
   const state = useAppState();
   const extras = useExtras();
+  const paired = useCloud().paired !== null;
   const voice = useVoiceLoop();
   const [typed, setTyped] = useState('');
   const language = getLanguage(state.lang);
@@ -25,12 +27,15 @@ export function PersonScreen() {
   const lastSaid = state.outbox.at(-1);
   const waiting = !!session && (session.phase === 'asked' || session.phase === 'confirming');
   const confirming = session?.phase === 'confirming';
-  const showAnswers = waiting || !!session?.showButtons || voice.micMessage !== null || needs.has('speaking');
+  const logged = session?.phase === 'logged';
+  // Once the dose is saved there is nothing left to answer: Yes / Not yet would do nothing (PR #33 UI-01).
+  const showAnswers = !logged && (waiting || !!session?.showButtons || voice.micMessage !== null || needs.has('speaking'));
+  const loggedAt = logged ? state.doses.find((d) => d.slotId === session.slotId)?.atMs : undefined;
 
   let stateWord = language.stateWords.ready;
   if (voice.status === 'listening') stateWord = language.stateWords.listening;
   else if (voice.status === 'speaking') stateWord = language.stateWords.thinking;
-  else if (session?.phase === 'logged') stateWord = language.stateWords.done;
+  else if (logged) stateWord = `✓ ${language.stateWords.done}${loggedAt ? ` · ${fmtTime(loggedAt)}` : ''}`;
 
   const act = (fn: Parameters<typeof update>[0]) => {
     voice.interrupt();
@@ -57,10 +62,10 @@ export function PersonScreen() {
           <a className="call" href="tel:112"><b>112</b><span>Opens the dialler · you press call</span></a>
           {card.showOnSos && (card.fullName || extras.contacts.length > 0) && (
             <div className="e-card">
-              <p className="eyebrow">For a helper · read this if she cannot speak</p>
+              <p className="eyebrow">For a helper · read this if the person cannot speak</p>
               {card.fullName && <p className="title" style={{ fontSize: 22 }}>{card.fullName}{card.age && <span className="muted small"> · {card.age}</span>}</p>}
               <div className="e-row"><span>Conditions</span><b>{card.conditions || 'Not recorded'}{card.conditions && <span> · as reported</span>}</b></div>
-              <div className="e-row"><span>Medicines</span><b>{state.medicines.map((m) => `${m.name} ${m.strength}`).join(', ') || 'None in her plan'}</b></div>
+              <div className="e-row"><span>Medicines</span><b>{state.medicines.map((m) => `${m.name} ${m.strength}`).join(', ') || 'None in the plan'}</b></div>
               <div className="e-row"><span>Allergies</span><b>{card.allergies || 'None recorded'}</b></div>
               <div className="e-row"><span>Blood group</span><b>{card.bloodGroup || 'Not recorded'}</b></div>
               {extras.contacts.map((c) => (
@@ -81,10 +86,11 @@ export function PersonScreen() {
   if (!voice.armed) {
     return (
       <section className="person" data-theme={theme} aria-label="Person screen">
-        <div className="person-head"><span className="eyebrow">{voice.armed ? (voice.status === 'listening' ? 'Mic on' : 'Kaabil') : 'Kaabil'}</span><span className="chip">{language.nativeName}</span></div>
+        <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
         <div className="person-center"><Mascot size={200} /></div>
         <Btn label={words.start} sub={ui(state.lang, 'startHint')} onClick={voice.arm} lang={state.lang} />
-        <p className="muted small" style={{ textAlign: 'center' }}>{ui(state.lang, 'tryHint')}</p>
+        {/* The hint points at the demo clock: demo mode only, never on a paired phone (PR #33 UI-13). The brand label is gone from here: the top bar has it (UI-21). */}
+        {!paired && extras.demo && <p className="muted small" style={{ textAlign: 'center' }}>{ui(state.lang, 'tryHint')}</p>}
         <p className="disclaimer person-bottom">{ui(state.lang, 'disclaimer')}</p>
         <div className="dock">{sosButton}</div>
       </section>
@@ -102,7 +108,7 @@ export function PersonScreen() {
 
   return (
     <section className={`person ${needs.has('touch') ? 'big-targets' : ''}`} data-theme={theme} aria-label="Person screen">
-      <div className="person-head"><span className="eyebrow">{voice.armed ? (voice.status === 'listening' ? 'Mic on' : 'Kaabil') : 'Kaabil'}</span><span className="chip">{language.nativeName}</span></div>
+      <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
 
       {needs.has('reading') && medicine && waiting ? (
         <div className="person-center"><MedPhoto big /><p className="muted">{medicine.name} {medicine.strength} · Kaabil does not check the pill</p></div>
@@ -141,14 +147,17 @@ export function PersonScreen() {
       )}
 
       {voice.micMessage && <p className="notice" role="alert">{voice.micMessage}</p>}
-      {voice.voiceKind === 'web-speech' && !voice.hasVoice(state.lang) && <p className="notice">{ui(state.lang, 'noVoice')(language.name)}</p>}
+      {voice.voiceKind === 'web-speech' && !voice.hasVoice(state.lang) && <p className="notice">{ui(state.lang, 'noVoice')(language.nativeName)}</p>}
 
       <div className="person-bottom">
         {!needs.has('touch') && (
-          <div className="typed">
-            <input aria-label={ui(state.lang, 'typedLabel')} value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder={ui(state.lang, 'typedLabel')} lang={state.lang} />
-            <button type="button" onClick={send}>{ui(state.lang, 'send')}</button>
-          </div>
+          // A visible label, not a placeholder: the sentence is long in most languages and a placeholder was cut off (PR #33 UI-19).
+          <label className="small muted" lang={state.lang}>{ui(state.lang, 'typedLabel')}
+            <div className="typed">
+              <input value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} lang={state.lang} />
+              <button type="button" onClick={send}>{ui(state.lang, 'send')}</button>
+            </div>
+          </label>
         )}
         <p className="disclaimer">{ui(state.lang, 'disclaimer')}</p>
       </div>

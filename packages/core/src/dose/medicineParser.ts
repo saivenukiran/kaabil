@@ -24,6 +24,8 @@ export function parseMedicineLine(line: string): ParseResult {
 
   const nameAndStrength = /^(.+?)\s+(\d+(?:\.\d+)?)\s*(mg|mcg|g|ml)?$/i.exec(parts[0] ?? '');
   if (!nameAndStrength) return { ok: false, error: 'Could not read the strength. Write it like: Metformin 500' };
+  // The same limits as the server (packages/contract MedicineSchema).
+  if ((nameAndStrength[1] ?? '').length > 80 || (nameAndStrength[2] ?? '').length > 16) return { ok: false, error: 'That is too long. Write the name and strength, like: Metformin 500' };
 
   const rawPattern = (parts[1] ?? '').toLowerCase();
   const pattern = ABBREVIATIONS[rawPattern] ?? rawPattern;

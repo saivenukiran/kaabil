@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SCENARIOS, runScenario, sameOutcome } from './scenarios';
-import { advance, hear, initialState, press, saveMedicine } from './engine';
+import { advance, hear, initialState, jumpTo, press, removeMedicine, saveMedicine } from './engine';
 import { parseMedicineLine } from './medicineParser';
 import type { AppState } from '../types';
 
@@ -94,5 +94,26 @@ describe('medicine line parser', () => {
     for (const bad of ['', 'Metformin', 'Metformin 500', 'Metformin 500, 0-0-0', 'Metformin 500, twice', 'Metformin, 1-0-1']) {
       expect(parseMedicineLine(bad).ok, bad).toBe(false);
     }
+  });
+});
+
+describe('demo setup (PR #33 findings)', () => {
+  it('CORE-01: added medicines never share an id with the seeded one, and removing one keeps the other', () => {
+    let s = saveMedicine(initialState(0), { name: 'Amlodipine', strength: '5', times: ['08:00'] });
+    s = saveMedicine(s, { name: 'Aspirin', strength: '75', times: ['14:00'] });
+    const ids = s.medicines.map((m) => m.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(removeMedicine(s, 'm1').medicines.map((m) => m.name)).toEqual(['Amlodipine', 'Aspirin']);
+  });
+
+  it('UI-11: jumping to a time already passed today goes to that time tomorrow', () => {
+    const s = advance(initialState(0), 120); // 09:55
+    const j = jumpTo(s, '08:00');
+    expect(j.clockMs - s.clockMs).toBe((22 * 60 + 5) * 60_000);
+  });
+
+  it('UI-10: a medicine line longer than the server accepts is refused', () => {
+    expect(parseMedicineLine(`Metformin ${'5'.repeat(3000)}, 1-0-1`).ok).toBe(false);
+    expect(parseMedicineLine(`${'x'.repeat(81)} 500, 1-0-1`).ok).toBe(false);
   });
 });

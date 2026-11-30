@@ -11,7 +11,7 @@ export type Need = (typeof NEEDS)[number];
 export const NEED_TEXT: Record<Need, { title: string; hint: string }> = {
   reading: { title: 'Reading labels', hint: 'Medicine photo and colour lead on every dose' },
   seeing: { title: 'Seeing', hint: 'Contrast theme, every size one step up' },
-  hearing: { title: 'Hearing', hint: 'Large captions stay until she answers' },
+  hearing: { title: 'Hearing', hint: 'Large captions stay until the person answers' },
   remembering: { title: 'Remembering', hint: 'Today\'s doses shown; "Not yet" replaces No' },
   touch: { title: 'Using a touchscreen', hint: 'Voice first, no typing box, larger buttons' },
   speaking: { title: 'Speaking clearly', hint: 'Yes and No always shown, large' },
@@ -39,6 +39,8 @@ export interface Extras {
     showOnSos: boolean;
   };
   contacts: Contact[];
+  /** Demo controls, demo clock and developer views (PR #33 UI-14). Off for real use; ?demo in the address turns it on. */
+  demo: boolean;
 }
 
 const KEY = 'kaabil.web.extras.v1';
@@ -51,6 +53,7 @@ export function initialExtras(): Extras {
     theme: 'light',
     card: { fullName: '', age: '', bloodGroup: '', conditions: '', allergies: '', showOnSos: true },
     contacts: [],
+    demo: false,
   };
 }
 
@@ -68,6 +71,14 @@ function load(): Extras {
 }
 
 let extras = load();
+// ?demo (or ?demo=1) turns demo mode on, ?demo=0 turns it off; the choice is kept.
+{
+  const q = new URLSearchParams(window.location.search).get('demo');
+  if (q !== null) {
+    extras = { ...extras, demo: q !== '0' };
+    try { window.localStorage.setItem(KEY, JSON.stringify(extras)); } catch { /* in memory only */ }
+  }
+}
 const listeners = new Set<() => void>();
 
 export function updateExtras(fn: (e: Extras) => Extras): void {
@@ -81,7 +92,7 @@ export function updateExtras(fn: (e: Extras) => Extras): void {
 }
 
 export function resetExtras(): void {
-  updateExtras(() => initialExtras());
+  updateExtras((e) => ({ ...initialExtras(), demo: e.demo })); // Reset demo keeps demo mode on
 }
 
 export function toggleNeed(e: Extras, need: Need): Extras {

@@ -59,6 +59,22 @@ export interface EventHandlers {
   onStatus?: (s: StreamStatus) => void;
 }
 
+/**
+ * The API's own errors are {error:{code,message}}; Better Auth (sign-in, sign-up) answers {code?, message}
+ * instead, and its rate limit adds X-Retry-After. Both keep their reason, so a screen can say what went wrong.
+ */
+function toApiError(res: Response, json: unknown): ApiError {
+  const e = ErrorBodySchema.safeParse(json);
+  if (e.success) return new ApiError(res.status, e.data.error.code, e.data.error.message);
+  const b = (json && typeof json === 'object' ? json : {}) as { code?: unknown; message?: unknown };
+  const code = typeof b.code === 'string' ? b.code.toLowerCase() : res.status === 429 ? 'rate_limited' : 'http_error';
+  const wait = Number(res.headers.get('x-retry-after'));
+  const message = res.status === 429
+    ? `Too many tries. Wait ${wait > 0 ? `${Math.ceil(wait)} seconds` : 'a minute'} and try again.`
+    : typeof b.message === 'string' && b.message ? b.message : `Request failed (${res.status})`;
+  return new ApiError(res.status, code, message);
+}
+
 export function createClient(options: ClientOptions = {}) {
   const base = options.baseUrl ?? '';
   const doFetch = options.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
@@ -75,20 +91,14 @@ export function createClient(options: ClientOptions = {}) {
     const res = await doFetch(`${base}${path}`, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
     const text = await res.text();
     const json: unknown = text ? safeJson(text) : undefined;
-    if (!res.ok) {
-      const e = ErrorBodySchema.safeParse(json);
-      throw new ApiError(res.status, e.success ? e.data.error.code : 'http_error', e.success ? e.data.error.message : `Request failed (${res.status})`);
-    }
+    if (!res.ok) throw toApiError(res, json);
     return schema.parse(json);
   }
 
   /** A request whose body or answer is raw bytes (audio). Errors still come back as ApiError. */
   async function binary(method: string, path: string, headers: Record<string, string>, body?: Blob): Promise<Response> {
     const res = await doFetch(`${base}${path}`, { method, headers, body });
-    if (!res.ok) {
-      const e = ErrorBodySchema.safeParse(safeJson(await res.text()));
-      throw new ApiError(res.status, e.success ? e.data.error.code : 'http_error', e.success ? e.data.error.message : `Request failed (${res.status})`);
-    }
+    if (!res.ok) throw toApiError(res, safeJson(await res.text()));
     return res;
   }
 

@@ -44,6 +44,7 @@ button { cursor: pointer; }
 img { max-width: 100%; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 h1, h2, h3 { font-family: var(--display); line-height: 1.3; margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 p { margin: 0; }
 
 /* ---------- App shell ---------- */
@@ -197,8 +198,10 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--lavender)
 .typed input { flex: 1; }
 .typed button { flex: none; border: 1.5px solid var(--outline); border-radius: 14px; background: var(--lavender); padding: 0 18px; font-weight: 700; min-height: 48px; color: var(--ink); }
 .person-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
-/* The answers and SOS stay on screen while the rest scrolls (AC-UI-01-4), just above the tab bar on a phone. */
-.dock { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--p-bg); padding: 8px 0 12px; margin: 0 -2px; }
+/* Focus (Tab, or tapping into it) scrolls the typing box clear of the sticky dock and tab bar below (PR #33 UI-04). */
+.typed input, .typed button { scroll-margin-bottom: 300px; }
+/* The answers and SOS stay on screen while the rest scrolls (AC-UI-01-4), just above the tab bar on a phone. Its top edge and shadow say the page goes on underneath. */
+.dock { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-direction: column; gap: 10px; background: var(--p-bg, var(--ground)); padding: 8px 0 12px; margin: 0 -2px; border-top: 1.5px solid var(--line); box-shadow: 0 -10px 16px -10px rgba(35, 51, 75, .18); }
 @media (min-width: 900px) { .dock { bottom: 0; padding-bottom: 12px; } }
 .person.big-targets .btn { min-height: 96px; }
 .person.big-targets .btn b { font-size: calc(var(--t-button) + 6px); }
@@ -227,7 +230,7 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--lavender)
 .dose-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); margin-bottom: 8px; }
 .dose-row b { display: block; font-family: var(--display); font-size: 20px; line-height: 1.3; }
 .week { display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); gap: 4px; align-items: center; font-size: 13px; }
-.week .h { text-align: center; font-weight: 700; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.week .h { text-align: center; font-weight: 700; color: var(--muted); overflow: hidden; text-overflow: ellipsis; line-height: 1.6; padding-block: 2px; font-size: 12px; }
 .d { height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; }
 .d.t { background: var(--ok-soft); color: var(--ok); border: 1.5px solid var(--ok); }
 .d.m { background: var(--danger-soft); color: var(--danger); border: 1.5px solid var(--danger); }
