@@ -10,7 +10,7 @@
 //
 // Exit codes: 0 all checks passed, 1 a check failed, 2 could not run (no Docker, no server).
 import { spawnSync } from 'node:child_process';
-import { apiChecks, closedPorts } from './smoke-api.mjs';
+import { apiChecks, closedPorts, visitorLimitChecks } from './smoke-api.mjs';
 
 const args = process.argv.slice(2);
 const skipHeaders = args.includes('--no-headers');
@@ -73,12 +73,14 @@ async function checks(base) {
     check("header Content-Security-Policy has default-src 'self'", csp.includes("default-src 'self'"), csp || 'missing');
     check('CSP exists and has no unsafe-inline or unsafe-eval', csp !== '' && !/unsafe-(inline|eval)/.test(csp), csp || 'missing');
     check('header Permissions-Policy limits the microphone', (h.get('permissions-policy') ?? '').includes('microphone=(self)'), h.get('permissions-policy') ?? 'missing');
+    check('the Server header shows no version number', !/\d/.test(h.get('server') ?? ''), h.get('server') ?? 'no Server header');
   }
 
   if (!skipApi) {
     const apiUp = await fetch(base + '/api/health').then((r) => r.ok).catch(() => false);
     if (apiUp) await apiChecks(base, check, { stream: !args.includes('--no-stream') });
-    else check('the API answers through the proxy', false, 'no answer at /api/health (use --no-api for a static server)');
+    if (apiUp && ['localhost', '127.0.0.1'].includes(new URL(base).hostname)) await visitorLimitChecks(base, check);
+    if (!apiUp) check('the API answers through the proxy', false, 'no answer at /api/health (use --no-api for a static server)');
     if (startedHere) await closedPorts(check);
   }
 }

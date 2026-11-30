@@ -2,7 +2,7 @@
 // A person signs up, makes a care group, adds a medicine, pairs a phone with a code, the phone
 // logs a dose and raises an alert, and the family sees both, live. Fictional data only.
 
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 
 class Jar {
   cookie = '';
@@ -188,4 +188,25 @@ export async function closedPorts(check) {
     });
     check(`${name} is not published on port ${port}`, !open);
   }
+}
+
+/**
+ * INFRA-01: each visitor behind a proxy has their own sign-in limit. Run it against a local address only: through
+ * the Cloudflare edge the Worker sets the forwarded address itself, so one sent from here is ignored there.
+ */
+export async function visitorLimitChecks(base, check) {
+  const origin = new URL(base).origin;
+  const password = `dummy-${randomUUID()}`;
+  const tryOnce = async (forwarded) => (await fetch(base + '/api/auth/sign-in/email', {
+    method: 'POST',
+    headers: { origin, 'content-type': 'application/json', 'x-forwarded-for': forwarded },
+    body: JSON.stringify({ email: 'nobody@example.test', password }),
+  })).status;
+  const byte = () => randomInt(1, 255);
+  let last = 0;
+  const first = `198.51.${byte()}.${byte()}, 10.0.0.1`;
+  for (let i = 0; i < 12; i++) last = await tryOnce(first);
+  check('a visitor who keeps guessing is limited (429)', last === 429, `status ${last}`);
+  const other = await tryOnce(`203.0.${byte()}.${byte()}, 10.0.0.1`);
+  check('another visitor behind the same proxy is not limited', other !== 429, `status ${other}`);
 }
