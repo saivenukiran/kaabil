@@ -1950,6 +1950,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "More than 30 doses in a minute from this phone (`rate_limited`); the phone tries again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2193,6 +2203,16 @@
           },
           "401": {
             "description": "The device token is missing, malformed, revoked or unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "More than 10 alerts in a minute from this phone (`rate_limited`); the phone tries again",
             "content": {
               "application/json": {
                 "schema": {
