@@ -1,24 +1,24 @@
 /** Routes for the family, behind a Better Auth session. Every route checks that the caller belongs to the group in the path. */
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, gt, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { parseMedicineLine } from '@kaabil/core';
-import { CallSignalSchema, CreateGroupSchema, MedicineInputSchema, UpdateGroupSchema, type Me } from '@kaabil/contract';
+import { CallSignalSchema, CreateGroupSchema, MedicineInputSchema, UpdateGroupSchema, type Me, type SessionInfo } from '@kaabil/contract';
 import { schema } from '@kaabil/db';
 import { allowedOrigins } from '../config';
 import { HttpError, notFound, parseBody, unauthorized } from '../http';
 import { getIceServers } from '../iceServers';
 import { MAX_GROUPS_PER_USER, MAX_MEDICINES_PER_GROUP, MAX_STREAMS_PER_GROUP } from '../limits';
 import { relaySignal } from './calls';
-import { alertDto, doseDto, groupDto, listAlerts, listDoses, medicineDto, requireMember } from '../repo';
+import { alertDto, doseDto, groupDto, listAlerts, listDoses, medicineDto, requireEditor, requireMember, toRole } from '../repo';
 import { pollAnswer } from './poll';
 import { newId, newPairingCode, originAllowed, sha256 } from '../security';
 import { deleteAllClips, deleteClip, getClipAudio, saveClip, voiceOverview } from '../voiceClips';
 import type { Deps } from '../types';
 
-const { careGroups, medicines, devices, pairingCodes, alerts, member } = schema;
+const { careGroups, medicines, devices, pairingCodes, alerts, member, session } = schema;
 
-type Vars = { user: { id: string; name: string; email: string } };
+type Vars = { user: { id: string; name: string; email: string }; sessionId: string };
 
 export const PAIRING_CODE_TTL_MS = 10 * 60_000;
 const PING_EVERY_MS = 15_000;
@@ -38,6 +38,7 @@ export function careRoutes(d: Deps) {
     const s = await d.auth.api.getSession({ headers: c.req.raw.headers });
     if (!s) throw unauthorized();
     c.set('user', { id: s.user.id, name: s.user.name, email: s.user.email });
+    c.set('sessionId', s.session.id);
     await next();
   });
 
@@ -48,8 +49,34 @@ export function careRoutes(d: Deps) {
       .from(member)
       .innerJoin(careGroups, eq(careGroups.id, member.organizationId))
       .where(eq(member.userId, u.id));
-    const out: Me = { user: u, groups: rows.map((r) => ({ id: r.id, personName: r.personName, role: r.role.split(',').includes('owner') ? ('owner' as const) : ('member' as const) })) };
+    const out: Me = { user: u, groups: rows.map((r) => ({ id: r.id, personName: r.personName, role: toRole(r.role) })) };
     return c.json(out);
+  });
+
+  // ---- the family member's own sessions (docs/fsd/09 FR-AUTH-02). Better Auth keeps them; the token stays here.
+  app.get('/sessions', async (c) => {
+    const rows = await d.db.select().from(session).where(and(eq(session.userId, c.get('user').id), gt(session.expiresAt, new Date(d.now())))).orderBy(desc(session.updatedAt));
+    const sessions: SessionInfo[] = rows.map((r) => ({
+      id: r.id,
+      createdAt: r.createdAt.getTime(),
+      lastUsedAt: r.updatedAt.getTime(),
+      expiresAt: r.expiresAt.getTime(),
+      device: (r.userAgent ?? '').slice(0, 200),
+      current: r.id === c.get('sessionId'),
+    }));
+    return c.json({ sessions });
+  });
+
+  app.delete('/sessions/:sid', async (c) => {
+    const [row] = await d.db.select({ token: session.token }).from(session).where(and(eq(session.id, c.req.param('sid')), eq(session.userId, c.get('user').id))).limit(1);
+    if (!row) throw notFound('No such session');
+    await d.auth.api.revokeSession({ body: { token: row.token }, headers: c.req.raw.headers });
+    return c.json({ ok: true as const });
+  });
+
+  app.delete('/sessions', async (c) => {
+    await d.auth.api.revokeOtherSessions({ headers: c.req.raw.headers });
+    return c.json({ ok: true as const });
   });
 
   app.post('/groups', async (c) => {
@@ -83,7 +110,7 @@ export function careRoutes(d: Deps) {
 
   app.patch('/groups/:id', async (c) => {
     const id = c.req.param('id');
-    const role = await requireMember(d.db, c.get('user').id, id);
+    const role = await requireEditor(d.db, c.get('user').id, id);
     const v = await parseBody(c, UpdateGroupSchema);
     const set: Partial<typeof careGroups.$inferInsert> = {};
     if (v.personName !== undefined) set.personName = v.personName;
@@ -100,7 +127,7 @@ export function careRoutes(d: Deps) {
 
   app.post('/groups/:id/medicines', async (c) => {
     const id = c.req.param('id');
-    await requireMember(d.db, c.get('user').id, id);
+    await requireEditor(d.db, c.get('user').id, id);
     const v = await parseBody(c, MedicineInputSchema);
     let med: { name: string; strength: string; times: string[] };
     if ('line' in v) {
@@ -127,7 +154,7 @@ export function careRoutes(d: Deps) {
 
   app.delete('/groups/:id/medicines/:mid', async (c) => {
     const id = c.req.param('id');
-    await requireMember(d.db, c.get('user').id, id);
+    await requireEditor(d.db, c.get('user').id, id);
     const gone = await d.db.delete(medicines).where(and(eq(medicines.id, c.req.param('mid')), eq(medicines.groupId, id))).returning({ id: medicines.id });
     if (!gone.length) throw notFound('No such medicine');
     publishPlan(d, id);
@@ -137,7 +164,7 @@ export function careRoutes(d: Deps) {
   app.post('/groups/:id/pairing-codes', async (c) => {
     const id = c.req.param('id');
     const u = c.get('user');
-    await requireMember(d.db, u.id, id);
+    await requireEditor(d.db, u.id, id);
     // One live code at a time: a new code replaces any unused one.
     await d.db.delete(pairingCodes).where(and(eq(pairingCodes.groupId, id), isNull(pairingCodes.usedAt)));
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -155,7 +182,7 @@ export function careRoutes(d: Deps) {
 
   app.delete('/groups/:id/devices/:did', async (c) => {
     const id = c.req.param('id');
-    await requireMember(d.db, c.get('user').id, id);
+    await requireEditor(d.db, c.get('user').id, id);
     const did = c.req.param('did');
     const gone = await d.db.update(devices).set({ revokedAt: new Date(d.now()) }).where(and(eq(devices.id, did), eq(devices.groupId, id), isNull(devices.revokedAt))).returning({ id: devices.id });
     if (!gone.length) throw notFound('No such phone');
@@ -179,7 +206,7 @@ export function careRoutes(d: Deps) {
   app.post('/groups/:id/alerts/:aid/ack', async (c) => {
     const id = c.req.param('id');
     const u = c.get('user');
-    await requireMember(d.db, u.id, id);
+    await requireEditor(d.db, u.id, id);
     const [row] = await d.db
       .update(alerts)
       .set({ acknowledgedAt: new Date(d.now()), acknowledgedBy: u.id })
@@ -229,7 +256,7 @@ export function careRoutes(d: Deps) {
   // ---- Calls: this server only passes the setup messages and says which servers to use
   app.post('/groups/:id/call', async (c) => {
     const id = c.req.param('id');
-    await requireMember(d.db, c.get('user').id, id);
+    await requireEditor(d.db, c.get('user').id, id);
     await relaySignal(d, id, 'family', await parseBody(c, CallSignalSchema));
     return c.json({ ok: true });
   });
@@ -250,7 +277,7 @@ export function careRoutes(d: Deps) {
   app.put('/groups/:id/voice/:hash', async (c) => {
     const id = c.req.param('id');
     const u = c.get('user');
-    await requireMember(d.db, u.id, id);
+    await requireEditor(d.db, u.id, id);
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     await saveClip(d, id, u.id, c.req.param('hash'), c.req.header('content-type'), c.req.header('x-voice-consent'), bytes);
     return c.body(null, 204);
@@ -265,14 +292,14 @@ export function careRoutes(d: Deps) {
 
   app.delete('/groups/:id/voice/:hash', async (c) => {
     const id = c.req.param('id');
-    await requireMember(d.db, c.get('user').id, id);
+    await requireEditor(d.db, c.get('user').id, id);
     await deleteClip(d, id, c.req.param('hash'));
     return c.json({ ok: true as const });
   });
 
   app.delete('/groups/:id/voice', async (c) => {
     const id = c.req.param('id');
-    await requireMember(d.db, c.get('user').id, id);
+    await requireEditor(d.db, c.get('user').id, id);
     await deleteAllClips(d, id);
     return c.json({ ok: true as const });
   });

@@ -139,7 +139,8 @@
                             "type": "string",
                             "enum": [
                               "owner",
-                              "member"
+                              "member",
+                              "viewer"
                             ]
                           }
                         },
@@ -163,6 +164,219 @@
           },
           "401": {
             "description": "There is no signed-in session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/care/sessions": {
+      "get": {
+        "tags": [
+          "family"
+        ],
+        "summary": "The family member's signed-in sessions, newest use first",
+        "description": "Each session with when it was made and last used, the browser that made it, and which one is this one. Session tokens are never sent (Better Auth's own `/api/auth/list-sessions` would send them, so it is turned off).",
+        "operationId": "getApiCareSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "number"
+                          },
+                          "lastUsedAt": {
+                            "type": "number"
+                          },
+                          "expiresAt": {
+                            "type": "number"
+                          },
+                          "device": {
+                            "type": "string"
+                          },
+                          "current": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "createdAt",
+                          "lastUsedAt",
+                          "expiresAt",
+                          "device",
+                          "current"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "sessions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "There is no signed-in session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "family"
+        ],
+        "summary": "Sign out every other session",
+        "description": "Keeps the current session and ends all the others, for example after a lost phone.",
+        "operationId": "deleteApiCareSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "There is no signed-in session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/care/sessions/{sid}": {
+      "delete": {
+        "tags": [
+          "family"
+        ],
+        "summary": "Sign out one session",
+        "description": "The session is ended on the server; its next request is refused. Ending the current one signs this browser out.",
+        "operationId": "deleteApiCareSessionsSid",
+        "parameters": [
+          {
+            "name": "sid",
+            "in": "path",
+            "required": true,
+            "description": "A session id from GET /api/care/sessions",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "There is no signed-in session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such session, or it belongs to someone else",
             "content": {
               "application/json": {
                 "schema": {
@@ -296,7 +510,8 @@
                       "type": "string",
                       "enum": [
                         "owner",
-                        "member"
+                        "member",
+                        "viewer"
                       ]
                     }
                   },
@@ -546,7 +761,8 @@
                       "type": "string",
                       "enum": [
                         "owner",
-                        "member"
+                        "member",
+                        "viewer"
                       ]
                     }
                   },
@@ -718,7 +934,8 @@
                       "type": "string",
                       "enum": [
                         "owner",
-                        "member"
+                        "member",
+                        "viewer"
                       ]
                     }
                   },
@@ -758,7 +975,7 @@
             }
           },
           "403": {
-            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "description": "The caller is a viewer in this group: viewers only read (code `read_only`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -915,7 +1132,7 @@
             }
           },
           "403": {
-            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "description": "The caller is a viewer in this group: viewers only read (code `read_only`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1068,7 +1285,7 @@
             }
           },
           "403": {
-            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "description": "The caller is a viewer in this group: viewers only read (code `read_only`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1150,7 +1367,7 @@
             }
           },
           "403": {
-            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "description": "The caller is a viewer in this group: viewers only read (code `read_only`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1237,7 +1454,7 @@
             }
           },
           "403": {
-            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "description": "The caller is a viewer in this group: viewers only read (code `read_only`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1612,7 +1829,7 @@
             }
           },
           "403": {
-            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "description": "The caller is a viewer in this group: viewers only read (code `read_only`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4035,7 +4252,7 @@
             }
           },
           "403": {
-            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "description": "The caller is a viewer in this group: viewers only read (code `read_only`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4133,7 +4350,7 @@
             }
           },
           "403": {
-            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "description": "The caller is a viewer in this group: viewers only read (code `read_only`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4248,7 +4465,7 @@
             }
           },
           "403": {
-            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "description": "The caller is a viewer in this group: viewers only read (code `read_only`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4538,7 +4755,7 @@
             }
           },
           "403": {
-            "description": "The request did not come from the app: the Origin header is not an allowed one",
+            "description": "The caller is a viewer in this group: viewers only read (code `read_only`)",
             "content": {
               "application/json": {
                 "schema": {

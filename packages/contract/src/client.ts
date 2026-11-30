@@ -9,6 +9,9 @@ import {
   AlertResultSchema,
   AlertSchema,
   IceServersSchema,
+  InvitationSchema,
+  MemberListSchema,
+  SessionListSchema,
   DoseListSchema,
   DeviceClipListSchema,
   DoseSchema,
@@ -132,6 +135,37 @@ export function createClient(options: ClientOptions = {}) {
       signIn: (v: { email: string; password: string }) => send('POST', '/api/auth/sign-in/email', z.unknown(), { body: v }).then(() => undefined),
       signOut: () => send('POST', '/api/auth/sign-out', z.unknown(), { body: {} }).then(() => undefined),
       session: () => send('GET', '/api/auth/get-session', z.unknown()),
+      /** Other sessions are signed out too, so a changed password locks out whoever had the old one. */
+      changePassword: (v: { currentPassword: string; newPassword: string }) => send('POST', '/api/auth/change-password', z.unknown(), { body: { ...v, revokeOtherSessions: true } }).then(() => undefined),
+      /** Deletes the account. A care group only this account belongs to is deleted with it. */
+      deleteAccount: (password: string) => send('POST', '/api/auth/delete-user', z.unknown(), { body: { password } }).then(() => undefined),
+    },
+
+    /** Signed-in sessions of this family member (ours, not Better Auth's list: that one sends every session's token to the browser). */
+    sessions: {
+      list: () => send('GET', '/api/care/sessions', SessionListSchema) as Promise<z.infer<typeof SessionListSchema>>,
+      end: (sessionId: string) => send('DELETE', `/api/care/sessions/${encodeURIComponent(sessionId)}`, Ok),
+      endOthers: () => send('DELETE', '/api/care/sessions', Ok),
+    },
+
+    /**
+     * People in a care group, through Better Auth's organization plugin (the group id is the organization id).
+     * Only an owner can invite, change roles and remove; anyone can leave, except the only owner.
+     */
+    people: {
+      members: (groupId: string) => send('GET', `/api/auth/organization/list-members?organizationId=${encodeURIComponent(groupId)}`, MemberListSchema),
+      invitations: (groupId: string) => send('GET', `/api/auth/organization/list-invitations?organizationId=${encodeURIComponent(groupId)}`, z.array(InvitationSchema)),
+      invite: (groupId: string, v: { email: string; role: 'member' | 'viewer' }) => send('POST', '/api/auth/organization/invite-member', InvitationSchema, { body: { ...v, organizationId: groupId } }),
+      cancelInvite: (invitationId: string) => send('POST', '/api/auth/organization/cancel-invitation', z.unknown(), { body: { invitationId } }).then(() => undefined),
+      /** The invitation a link points to; only its recipient, signed in, can read it. */
+      invitation: (invitationId: string) => send('GET', `/api/auth/organization/get-invitation?id=${encodeURIComponent(invitationId)}`, InvitationSchema),
+      accept: (invitationId: string) => send('POST', '/api/auth/organization/accept-invitation', z.unknown(), { body: { invitationId } }).then(() => undefined),
+      decline: (invitationId: string) => send('POST', '/api/auth/organization/reject-invitation', z.unknown(), { body: { invitationId } }).then(() => undefined),
+      setRole: (groupId: string, memberId: string, role: 'owner' | 'member' | 'viewer') => send('POST', '/api/auth/organization/update-member-role', z.unknown(), { body: { memberId, role, organizationId: groupId } }).then(() => undefined),
+      remove: (groupId: string, memberId: string) => send('POST', '/api/auth/organization/remove-member', z.unknown(), { body: { memberIdOrEmail: memberId, organizationId: groupId } }).then(() => undefined),
+      leave: (groupId: string) => send('POST', '/api/auth/organization/leave', z.unknown(), { body: { organizationId: groupId } }).then(() => undefined),
+      /** Deletes the care group and everything in it (medicines, doses, alerts, phones, recordings). Owner only. */
+      deleteGroup: (groupId: string) => send('POST', '/api/auth/organization/delete', z.unknown(), { body: { organizationId: groupId } }).then(() => undefined),
     },
 
     family: {

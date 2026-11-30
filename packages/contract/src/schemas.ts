@@ -59,7 +59,7 @@ export const DeviceSchema = z
   .strict();
 export type DeviceDto = z.infer<typeof DeviceSchema>;
 
-export const RoleSchema = z.enum(['owner', 'member']);
+export const RoleSchema = z.enum(['owner', 'member', 'viewer']);
 
 export const GroupSchema = z
   .object({
@@ -82,6 +82,38 @@ export const MeSchema = z
   })
   .strict();
 export type Me = z.infer<typeof MeSchema>;
+
+/** A family member's signed-in session. The session's secret token never leaves the server. */
+export const SessionInfoSchema = z
+  .object({ id: z.string(), createdAt: z.number(), lastUsedAt: z.number(), expiresAt: z.number(), device: z.string(), current: z.boolean() })
+  .strict();
+export const SessionListSchema = z.object({ sessions: z.array(SessionInfoSchema) }).strict();
+export type SessionInfo = z.infer<typeof SessionInfoSchema>;
+
+// ---- Better Auth's own answers (organization plugin). Not our shapes, so unknown fields are dropped, not refused.
+const BaTime = z.union([z.string(), z.number()]).transform((v) => new Date(v).getTime());
+/** The roles a family member can be given (docs/fsd/09). */
+export const InviteRoleSchema = z.enum(['member', 'viewer']);
+export const MemberSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  role: z.string(),
+  createdAt: BaTime,
+  user: z.object({ name: z.string(), email: z.string() }),
+});
+export const MemberListSchema = z.object({ members: z.array(MemberSchema) });
+export const InvitationSchema = z.object({
+  id: z.string(),
+  organizationId: z.string(),
+  email: z.string(),
+  role: z.string().nullable(),
+  status: z.string(),
+  expiresAt: BaTime,
+  organizationName: z.string().optional(),
+  inviterEmail: z.string().optional(),
+});
+export type Member = z.infer<typeof MemberSchema>;
+export type Invitation = z.infer<typeof InvitationSchema>;
 
 export const PairingCodeSchema = z.object({ code: z.string().regex(/^\d{8}$/), expiresAt: z.number() }).strict();
 export type PairingCode = z.infer<typeof PairingCodeSchema>;
