@@ -170,9 +170,9 @@ export const SETUP = [
     ],
   },
   {
-    name: 'OB-14 "Skip setup for now" opens her screen and setup does not come back after a reload',
+    name: 'OB-14 "Skip setup for now" opens her screen; opening the app again offers Open Kaabil, not the setup',
     tags: ['ui'],
-    steps: [go('/'), click('button.link-button'), see(SECTION.person), { type: 'navigate', url: 'http://localhost:8080/', required: true }, see(SECTION.person), gone(SECTION.setup)],
+    steps: [go('/'), click('button.link-button'), see(SECTION.person), { type: 'navigate', url: 'http://localhost:8080/', required: true }, see('.landing'), text('.landing-cta .btn', 'Open Kaabil'), gone(SECTION.setup), click('.landing-cta .btn'), see(SECTION.person), gone('.landing')],
   },
   {
     name: 'OB-15 What was typed on an earlier step is still there after Back',

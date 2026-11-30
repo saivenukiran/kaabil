@@ -68,7 +68,7 @@ export const SHELL = [
     ],
   },
   {
-    name: 'LP-03 Someone who has set up goes straight to her screen',
+    name: 'LP-03 Someone who has set up sees the landing page too, with Open Kaabil instead of Try Kaabil',
     tags: ['ui'],
     steps: [
       goPlain('/'),
@@ -76,6 +76,10 @@ export const SHELL = [
       click('button.link-button'),
       see(SECTION.person),
       goPlain('/'),
+      see('.landing'),
+      text('.landing-cta .btn', 'Open Kaabil'),
+      text('.landing-cta .landing-link', 'Start setup again'),
+      click('.landing-cta .btn'),
       see(SECTION.person),
       gone('.landing'),
     ],
