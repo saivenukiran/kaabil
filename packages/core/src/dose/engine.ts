@@ -20,7 +20,7 @@ export function initialState(nowMs: number = Date.now()): AppState {
   return {
     v: 1,
     lang: DEFAULT_LANG,
-    person: { name: 'Person', address: 'friend' },
+    person: { name: '', address: '' }, // the family fills these in setup; no made-up default (PR #33 NEW-01)
     medicines: [{ id: 'm1', name: 'Metformin', strength: '500', times: ['08:00', '21:00'] }],
     consent: { missedDose: true, emergency: true },
     clockMs: d.getTime(),

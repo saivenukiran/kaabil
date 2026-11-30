@@ -154,3 +154,13 @@ describe('adding a language needs only one new definition', () => {
     expect(render('zz', 'logged', VARS)).toBe('Recorded.');
   });
 });
+
+describe('no form of address set (PR #33 NEW-01)', () => {
+  it('starts the reminder with the medicine, in every language', () => {
+    for (const l of LANGUAGES) {
+      const text = render(l.code, 'remind', { address: '', name: 'Metformin', strength: '500' });
+      expect(text.startsWith('Metformin 500'), `${l.code}: ${text}`).toBe(true);
+    }
+    expect(render('te', 'remind', { address: 'అమ్మ', name: 'Metformin', strength: '500' }).startsWith('అమ్మ, Metformin')).toBe(true);
+  });
+});
