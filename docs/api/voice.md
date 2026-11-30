@@ -75,12 +75,12 @@ A family member records their own voice reading one of Kaabil's sentences, and t
 | Provider | Set by | Notes |
 |---|---|---|
 | `sarvam` | `SARVAM_API_KEY` | Sarvam speech to text, model `saaras:v4`, language `te-IN`, `en-IN` and the other Indian languages |
-| `custom` | `SPEECH_CUSTOM_URL` (and `SPEECH_CUSTOM_TOKEN`) | A speech service of our own: the server posts the audio to that address and expects `{ "text": "…" }` back |
+| `custom` | `SPEECH_CUSTOM_URL` (and `SPEECH_CUSTOM_TOKEN`) | A speech service of our own: the server posts the audio to that address and expects `{ "text": "…" }` back. It must be `https`, unless it runs on this machine or on the compose network (a name with no dots, such as `http://stt:9000`) |
 | `openai` | `OPENAI_API_KEY` | Model `gpt-transcribe`. **Only ever the last resort** |
 
 - **Order:** `SPEECH_ORDER`, default `sarvam,custom,openai`. A provider with no key or address is skipped. The server refuses to start if `openai` is not last, a name is unknown or one is repeated. A provider that fails or takes longer than `SPEECH_TIMEOUT_MS` (8 s) hands over to the next; if all fail the answer is `502 speech_unavailable` and the app uses its buttons and typing.
 - **Consent:** the audio goes to another company, so the call needs the header `x-speech-consent: yes`, which the app sends only after it has asked the person or their family. The typed client makes this explicit: `client.voice.stt(audio, lang, { consented: true })`.
-- **Privacy:** the audio is held in memory for the call and not stored. The log has the provider, the size and the time, never the audio, the words or a key. A transcript is cut at 300 characters so a long speech can never be read as an answer.
+- **Privacy:** the audio is held in memory for the call and not stored. The log has the provider, the size and the time, never the audio, the words or a key. The first bytes must match the audio type (else `400 not_audio`), so junk never reaches a paid provider. A transcript is cut at 300 characters so a long speech can never be read as an answer.
 - **Cost guard:** 12 calls a minute per phone, `SPEECH_MAX_CALLS_PER_DEVICE_PER_DAY` (200) per phone and `SPEECH_MAX_CALLS_PER_DAY` (2,000) for the server, counted per UTC day. Over a cap the answer is `429 speech_limit`.
 - **Status:** `GET /api/voice/status` says `stt: "ready"` and lists the provider names (never a key) when at least one is set up, else `key not set`.
 - **Tested** with fake providers only (order, fallback, a provider that hangs, caps, consent, the log). No test and no smoke check calls a real provider, and no key is in the repository.

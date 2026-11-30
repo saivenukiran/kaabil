@@ -3733,7 +3733,7 @@
             }
           },
           "400": {
-            "description": "No consent (`consent_required`), an unknown language (`invalid_lang`), or empty or too short audio (`too_short`)",
+            "description": "No consent (`consent_required`), an unknown language (`invalid_lang`), empty or too short audio (`too_short`), or bytes that are not the audio they claim to be (`not_audio`: the first bytes must match the type, so junk never reaches a paid provider)",
             "content": {
               "application/json": {
                 "schema": {

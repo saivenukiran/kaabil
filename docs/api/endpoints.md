@@ -1130,7 +1130,7 @@ Errors
 | Status | When |
 |---|---|
 | 401 | The device token is missing, malformed, revoked or unknown |
-| 400 | No consent (`consent_required`), an unknown language (`invalid_lang`), or empty or too short audio (`too_short`) |
+| 400 | No consent (`consent_required`), an unknown language (`invalid_lang`), empty or too short audio (`too_short`), or bytes that are not the audio they claim to be (`not_audio`: the first bytes must match the type, so junk never reaches a paid provider) |
 | 413 | Over 1.5 MB |
 | 415 | An audio type that is not accepted (`unsupported_audio`) |
 | 429 | Too many calls a minute (`rate_limited`) or the daily cap is reached (`speech_limit`) |

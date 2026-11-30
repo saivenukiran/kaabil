@@ -77,6 +77,12 @@ describe('POST /api/device/stt', () => {
     expect(bad.status).toBe(415);
     expect(await errCode(bad)).toBe('unsupported_audio');
     expect(await errCode(await stt(new Uint8Array(50)))).toBe('too_short');
+    // bytes that are not the audio they say they are never reach a paid provider
+    const junk = await stt(new Uint8Array(4000).fill(65));
+    expect(junk.status).toBe(400);
+    expect(await errCode(junk)).toBe('not_audio');
+    const html = await stt(new TextEncoder().encode('<html>'.padEnd(2000, ' ')), { 'content-type': 'audio/webm' });
+    expect(await errCode(html)).toBe('not_audio');
     // none of these reached a provider
     expect(seen).toHaveLength(0);
   });

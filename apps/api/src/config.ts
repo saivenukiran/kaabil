@@ -109,7 +109,13 @@ export function readSpeech(env: Env, read?: (p: string) => string): SpeechConfig
   }
   if (order.includes('openai') && order[order.length - 1] !== 'openai') throw new Error('SPEECH_ORDER: openai may only be the last provider (it is the last resort)');
   const customUrl = env.SPEECH_CUSTOM_URL?.trim() || undefined;
-  if (customUrl) readOrigin('SPEECH_CUSTOM_URL', customUrl);
+  if (customUrl) {
+    readOrigin('SPEECH_CUSTOM_URL', customUrl);
+    // A person's voice must not cross the internet in the clear: plain http is only for this machine or the compose network (a name with no dots).
+    const u = new URL(customUrl);
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) || !u.hostname.includes('.');
+    if (u.protocol === 'http:' && !local) throw new Error('SPEECH_CUSTOM_URL must use https unless the service runs on this machine or on the compose network');
+  }
   return {
     order,
     sarvamKey: readSecret(env, 'SARVAM_API_KEY', read),

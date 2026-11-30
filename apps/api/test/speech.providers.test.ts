@@ -48,6 +48,14 @@ describe('the speech settings', () => {
     expect(() => readSpeech({ SPEECH_TIMEOUT_MS: 'fast' })).toThrow(/SPEECH_TIMEOUT_MS/);
   });
 
+  it('keeps a person\'s voice off the open internet: plain http only for this machine or the compose network', () => {
+    expect(() => readSpeech({ SPEECH_CUSTOM_URL: 'http://speech.example.com/hear' })).toThrow(/must use https/);
+    expect(readSpeech({ SPEECH_CUSTOM_URL: 'https://speech.example.com/hear' }).customUrl).toBe('https://speech.example.com/hear');
+    expect(readSpeech({ SPEECH_CUSTOM_URL: 'http://localhost:9000/hear' }).customUrl).toBe('http://localhost:9000/hear');
+    expect(readSpeech({ SPEECH_CUSTOM_URL: 'http://127.0.0.1:9000/hear' }).customUrl).toBe('http://127.0.0.1:9000/hear');
+    expect(readSpeech({ SPEECH_CUSTOM_URL: 'http://stt:9000/hear' }).customUrl).toBe('http://stt:9000/hear');
+  });
+
   it('reads a key given directly or as a file', () => {
     expect(readSpeech({ SARVAM_API_KEY: KEY_A }).sarvamKey).toBe(KEY_A);
     expect(readSpeech({ OPENAI_API_KEY_FILE: '/run/secrets/o' }, () => `${KEY_B}\n`).openaiKey).toBe(KEY_B);

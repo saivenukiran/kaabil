@@ -11,9 +11,7 @@ import { RateLimiter } from '../security';
 import { transcribeWithFallback } from '../speech/chain';
 import { buildProviders } from '../speech/providers';
 import type { Deps } from '../types';
-
-/** Less than this is not a spoken word: a header and a breath. */
-const MIN_AUDIO_BYTES = 200;
+import { baseType, looksLikeAudio, MIN_CLIP_BYTES } from '../voiceClips';
 
 /** A counter that starts again each day (UTC), for the cost guard. */
 class DayCounter {
@@ -59,11 +57,13 @@ export function createSpeech(d: Deps) {
     if (c.req.header('x-speech-consent') !== 'yes') throw new HttpError(400, 'consent_required', 'Ask the person before sending their voice to a speech service');
     const lang = LangSchema.safeParse(c.req.query('lang'));
     if (!lang.success) throw new HttpError(400, 'invalid_lang', 'lang must be one of te, en, hi, ta, kn, ml, bn');
-    const contentType = (c.req.header('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+    const contentType = baseType(c.req.header('content-type'));
     if (!(VOICE_CONTENT_TYPES as readonly string[]).includes(contentType)) throw new HttpError(415, 'unsupported_audio', 'That kind of audio is not accepted');
 
     const bytes = new Uint8Array(await c.req.arrayBuffer());
-    if (bytes.length < MIN_AUDIO_BYTES) throw new HttpError(400, 'too_short', 'That recording is empty or too short');
+    if (bytes.length < MIN_CLIP_BYTES) throw new HttpError(400, 'too_short', 'That recording is empty or too short');
+    // Never send a paid provider something that is not the audio it says it is.
+    if (!looksLikeAudio(bytes, contentType)) throw new HttpError(400, 'not_audio', 'That is not the audio it says it is');
 
     // Cost guard, counted only for calls that are real: a minute limit, a daily cap per phone, a daily cap for the server.
     if (!perMinute.take(dev.id)) throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a minute.');
