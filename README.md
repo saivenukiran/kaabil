@@ -20,6 +20,24 @@ This starts four services: `init` writes random secrets (database password, sess
 
 Open <http://localhost:8080> in Chrome (it uses the browser's speech recognition; `localhost` counts as a secure page, so the microphone works). A phone on the same network sees a plain `http://` address, which is not a secure page, so its microphone is blocked there; use a tunnel with HTTPS for a two-phone demo, and set `KAABIL_BASE_URL` and `KAABIL_TRUSTED_ORIGINS` to that address.
 
+### Voices: what a tester needs to install
+
+Kaabil speaks with the text-to-speech that comes with your phone or browser. It does not ship voices of its own, and a Telugu voice is not installed on every device. Without one the app still works: the sentence is shown on the screen in large text, and the Yes and No buttons and the text box work. To hear Kaabil in Telugu, add a Telugu voice once:
+
+| Your device | What to do |
+|---|---|
+| Android phone (Chrome) | Open Settings and find the text-to-speech output setting (it is under System, Languages and input, and the names vary by phone). Choose Google, install the voice data for Telugu, then reload the page. |
+| iPhone or iPad | Settings, Accessibility, Spoken Content, Voices, Telugu, then download a voice. The path can differ between iOS versions. |
+| Windows, macOS or Linux (Chrome or Edge) | Add a Telugu voice in the system's speech settings if your system offers one. Windows often does not. English works with the default voice, so test in English if you have no Telugu voice. |
+
+These steps are the general ones: menu names change between phone makers and system versions, and they have not been checked on every device.
+
+To see what your device can do, open the **Voice check** page (Settings, then Language and voice, or `/voice-check?demo`). It shows which voice Kaabil would use in each language, plays every spoken line and tests the microphone.
+
+Listening uses your browser's speech recognition, which in Chrome is an online service. Allow the microphone when asked. On Windows, if the microphone says the speech service refused, turn on Settings, Privacy, Speech, Online speech recognition. You can always type, or tap the buttons, instead.
+
+The family can also record Kaabil's fixed sentences in their own voice on the test page (`/test/`); the person's phone then plays those recordings instead of a synthetic voice.
+
 ### On a phone, over HTTPS
 
 A phone only lets a page use the microphone on an HTTPS address, so for testing the screens are served by a small Cloudflare Worker on the free plan (`packages/edge`, see its README) that forwards `/api` through a Cloudflare quick tunnel to the machine running `docker compose`. Start the stack with `KAABIL_BASE_URL` set to the Worker's address, start the tunnel, tell the Worker where it is, and open the Worker's address on the phone (`/test/` is the two-phone test page). The backend runs on one machine: if it sleeps or the tunnel stops, the page says the backend is not reachable. Use fictional data only.
