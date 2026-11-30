@@ -185,6 +185,6 @@ describe('English words as a Telugu recogniser writes them (the founder\'s recor
   it('keeps the safe direction: these spellings never make a No or a Not yet a Yes', () => {
     expect(interpret('నో యెస్')).toBe('mixed');
     expect(interpret('లేటర్ స్టాప్')).toBe('stop');
-    expect(interpret('యస్ లేటర్')).toBe('notyet');
+    expect(interpret('యస్ లేటర్')).toBe('mixed');
   });
 });

@@ -14,6 +14,10 @@ describe('interpret: Yes and No are decided by word rules', () => {
     ['I took it', 'claim'],
     ['ఇంకా లేదు', 'notyet'],
     ['not yet', 'notyet'],
+    ['అవును తర్వాత', 'mixed'], // "yes, later" is not a dose taken now
+    ['వేసుకున్నాను తర్వాత', 'mixed'],
+    ['yes later', 'mixed'],
+    ['I took it later', 'mixed'],
     ['అవును కాదు', 'mixed'],
     ['yes no', 'mixed'],
     ['I did not take it', 'no'], // a claim word never overrides a No
