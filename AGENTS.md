@@ -4,7 +4,7 @@ How to work in this repository, for people and for AI coding agents alike (Claud
 
 ## What this is
 
-Kaabil Hain Hum: a voice-first companion for elders and people who depend on family to run their phone. The person talks to it, mostly in Telugu; a family member sees doses and alerts on a dashboard. Round 2 is a prototype: one core flow (medicine reminders and dose logging by voice) works end to end; everything else is a labelled placeholder. Read [README.md](README.md) first.
+Kaabil Hain Hum: a voice-first companion for elders and people who depend on family to run their phone. The person talks to it, mostly in Telugu; a family member sees doses and alerts on a dashboard. Round 2 is a prototype on a real backend. Working end to end: medicine reminders and dose logging by voice, buttons or typing; everyday reminders (a walk, water, an appointment) answered with Done or Not today; messages both ways; a weekly report; family roles; the person's simple home. Placeholders, all labelled: pill check, link guard, a daily check-in that Kaabil asks by itself, push alerts, cloud speech inside the screens. Read [README.md](README.md) first.
 
 ## Map
 
@@ -18,6 +18,10 @@ Kaabil Hain Hum: a voice-first companion for elders and people who depend on fam
 | `packages/core/src/i18n/languages/*.ts` | Every sentence Kaabil says or shows, per language | All person-facing text |
 | `packages/contract` | Zod schemas and the typed client shared by web and api | The API shape |
 | `packages/edge` | Cloudflare Worker that serves the screens over HTTPS for phones | Phone testing |
+| `packages/db` | Drizzle schema and the SQL migrations | The tables |
+| `packages/voice` | The speech port, the clip player, the turn loop and the call controller shared by the apps | Speech and calls |
+| `tests/e2e` | TestSutra browser scripts, written as JavaScript (`suite-*.mjs`) | End-to-end behaviour |
+| `docs/api` | The API guide and the generated endpoint reference and OpenAPI file | The API as documented |
 | `docs/fsd/` | Functional spec: every feature with acceptance criteria (AC-…) and P/F/L status | What to build |
 | `docs/SPECS.md`, `docs/PRD.md` | Architecture and product | Why |
 | Design canvas | Doop canvas `kGad49jcIR` (Mobile, Web, Components pages; style guides pinned) | How it looks |
@@ -34,6 +38,10 @@ pnpm typecheck        # all packages
 pnpm test             # Vitest in core, contract, voice, edge, api
 pnpm build            # production builds
 pnpm check            # everything the pre-push guard runs, by hand
+pnpm e2e              # browser scripts (TestSutra, see tests/e2e/README.md); phone size: KAABIL_E2E_GLOBAL="--device iphone-15" pnpm e2e -- --grep @mobile
+pnpm docs:check       # the numbers written in the docs match the code
+pnpm exec tsx scripts/gen-api-docs.mjs     # after changing a route or a schema: regenerate docs/api (the guard checks it)
+pnpm --filter @kaabil/db generate         # after changing the database schema: write the next migration
 docker compose up --build   # full stack on http://localhost:8080
 ```
 
@@ -52,6 +60,8 @@ Run the toolchain from the OS your `node_modules` was installed on. On Windows w
 5. **Accessibility is not optional.** Answer buttons ≥ 72 px high with ≥ 12 px between them; person-screen sentences ≥ 24 px; state shown in words or shapes, never colour alone; visible focus ring; `prefers-reduced-motion` turns motion off; SOS visible without scrolling on the person screen.
 6. **The person screen adapts; it does not ask.** What the family ticks as hard (reading, seeing, hearing, remembering, touch, speaking) reshapes the person's screen. The person is never asked to pick a mode. The family screens may be dense.
 7. **Privacy.** The person's audio is never stored. Use fictional data only. No real names, phone numbers or emails of real people in code, tests, fixtures or docs.
+8. **Gender-neutral words.** The person Kaabil looks after can be anyone. Product text, comments, docs and tests say "the person" and "they", never "she", "her" or "his".
+9. **Everyday reminders are not doses.** They have no confirm step and raise no alert. "Not today" is the person's choice: do not add a "missed reminder" alert.
 
 ## Style
 
@@ -64,6 +74,7 @@ Run the toolchain from the OS your `node_modules` was installed on. On Windows w
 
 - Branch from `main`; never push to `main` (the guard blocks it). Open a pull request using `.github/pull_request_template.md`.
 - The pre-push guard (`scripts/hooks/pre-push`) blocks: real email addresses in commits or diffs (use your `<id>+<user>@users.noreply.github.com` address), attribution trailers in commit messages (`Co-Authored-By`, "Generated with…"), secrets, local file paths, `.env` files, build output, and nested or personal `CLAUDE.md` / `MEMORY.md` files. Do not bypass it with `--no-verify` except in an emergency, and say so in the PR.
+- The guard's author and trailer checks skip commits that are already on `main`. A squash merge made on github.com gives the squash commit its author's own account address, and a branch that merges `main` after one would otherwise be blocked for a commit it cannot change. New commits are still checked, and so are the diffs.
 - Commit messages: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`), one change per commit, written for a reader who was not there.
 
 ## For AI agents
@@ -73,3 +84,4 @@ Run the toolchain from the OS your `node_modules` was installed on. On Windows w
 - Verify, do not assume: run typecheck and tests, and look at the screen (a phone-sized screenshot) before saying a UI change is done.
 - Say what you did not do. An unverified claim is worse than a gap.
 - Keep personal notes, memory files and machine-specific setup out of the repo.
+- Merging to `main` deploys nothing, and agents do not deploy or change the live site: the owner does.
