@@ -68,6 +68,23 @@ A family member records their own voice reading one of Kaabil's sentences, and t
 - It is the family member's own voice. The person's voice is never recorded or stored.
 - Making synthetic speech *in* a family member's voice (voice cloning) is **not built**. It would need the voice owner's explicit consent, a provider whose terms allow it and a clear label on screen (issue 198).
 
+## Our own speech model: what we need and what we do not (plan, not built)
+
+Written 2026-11-30 from the Studio notes (`AI-Training-Studio`). The numbers are the design estimates of 2026-11-10 and today's measured error rate; none was re-measured for this note.
+
+| Job | Needed? | Plan |
+|---|---|---|
+| Hear a short answer (Yes, No, not yet, help, stop) in Telugu and English | Yes | The browser's recogniser now. Later, a small model that listens for about a dozen words, which is easier, smaller and safer than full dictation. Its missing data is isolated-word clips: our corpora hold sentences, so words would be cut out or recorded |
+| Decide what the answer means | Yes, **no model** | The word rules (`interpret`). A text-understanding model would add risk: a confident wrong reading must never log a dose. Anything unclear stays unclear and shows the buttons |
+| Free sentences ("I took half", "later, after lunch") | Not for launch | A later stage, with the rules extended first |
+| Say the fixed sentences | Yes | The family's recordings, then the browser voice, then text |
+| Say names and medicine names | Partly | Only the variable words need synthetic speech |
+| Train on the family's recordings | **No** | They were consented as "stored and played to the person", not for training, and there are very few |
+
+The Studio model (59M, Telugu first) reads about 37% of words wrong on open Telugu dictation, so it cannot decide anything; the rules decide. Making it read English and Telugu with English words in their own script is estimated at one day of data preparation (downloads need the owner's named yes) plus about 4 to 6 GPU hours for the teacher and 2 to 3 for the student, measured on three test sets, so two to four days of calendar time. The Telugu-with-English test needs 100 to 200 recorded sentences.
+
+Not needed: a text-understanding model, Bhashini data (we do not hold any; our Telugu data is Kathbath, Shrutilipi, Vaani, IndicVoices and FLEURS), text-to-speech training for the fixed sentences, or storing recordings in a person's Google Drive.
+
 ## Cloud voice (Vertex AI): tested, not wired in
 
 `GET /api/voice/status` answers `{ "stt": "key not set", "tts": "key not set" }`. **No cloud speech or voice provider is connected to the app**, and the typed client's `voice.stt` method has no server route yet.
