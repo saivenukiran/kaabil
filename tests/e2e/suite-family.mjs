@@ -3,7 +3,7 @@
 import { SECTION, attr, clear, click, count, consoleClean, enabled, disabled, exactText, fill, go, js, key, noText, pick, see, gone, text, value, wait, SOS, START, openDemo, tap } from './lib.mjs';
 
 const MED = '#med';
-const READ = '#medicines .typed button';
+const READ = '#medicines .typed > button';
 
 export const FAMILY = [
   {
