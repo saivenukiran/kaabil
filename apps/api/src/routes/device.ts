@@ -33,6 +33,10 @@ export function deviceRoutes(d: Deps) {
   const app = new Hono<{ Variables: Vars }>();
   // 10 pairing attempts a minute per address: an 8-digit code that lives 10 minutes cannot be guessed at that rate.
   const pairLimit = new RateLimiter(10, 60_000, d.now);
+  // A phone logs a few doses and alerts a day. A generous per-phone limit stops a leaked token or a stuck loop from flooding the
+  // family with alerts (an emergency alert is not unique per slot) or filling the database. The phone retries after a 429.
+  const doseLimit = new RateLimiter(30, 60_000, d.now);
+  const alertLimit = new RateLimiter(10, 60_000, d.now);
 
   app.post('/pair', async (c) => {
     const ip = (c.req.header('x-forwarded-for') ?? 'local').split(',')[0]?.trim() ?? 'local';
@@ -80,6 +84,7 @@ export function deviceRoutes(d: Deps) {
 
   app.post('/doses', async (c) => {
     const dev = c.get('device');
+    if (!doseLimit.take(dev.id)) throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a minute.');
     const v = await parseBody(c, DoseInputSchema);
     notFarAhead(d, v.atMs);
     const meds = await listMedicines(d.db, dev.groupId);
@@ -104,6 +109,7 @@ export function deviceRoutes(d: Deps) {
 
   app.post('/alerts', async (c) => {
     const dev = c.get('device');
+    if (!alertLimit.take(dev.id)) throw new HttpError(429, 'rate_limited', 'Too many tries. Wait a minute.');
     const v = await parseBody(c, AlertInputSchema);
     notFarAhead(d, v.atMs);
     const r = await createAlert(d, dev.groupId, v, dev.id);
