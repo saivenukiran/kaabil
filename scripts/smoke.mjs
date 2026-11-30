@@ -73,6 +73,7 @@ async function checks(base) {
     check("header Content-Security-Policy has default-src 'self'", csp.includes("default-src 'self'"), csp || 'missing');
     check('CSP exists and has no unsafe-inline or unsafe-eval', csp !== '' && !/unsafe-(inline|eval)/.test(csp), csp || 'missing');
     check('header Permissions-Policy limits the microphone', (h.get('permissions-policy') ?? '').includes('microphone=(self)'), h.get('permissions-policy') ?? 'missing');
+    check('the Server header shows no version number', !/\d/.test(h.get('server') ?? ''), h.get('server') ?? 'no Server header');
   }
 
   if (!skipApi) {
