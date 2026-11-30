@@ -68,6 +68,13 @@ export class Family {
     if (!r.ok) throw new Error(`sign up failed: ${r.status} ${await r.text()}`);
     return this;
   }
+
+  /** A second browser for an existing account. */
+  async signIn(email: string, password = TEST_PASSPHRASE) {
+    const r = await this.call('POST', '/api/auth/sign-in/email', { email, password });
+    if (!r.ok) throw new Error(`sign in failed: ${r.status} ${await r.text()}`);
+    return this;
+  }
 }
 
 function mergeCookie(jar: string, pair: string): string {

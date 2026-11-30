@@ -20,6 +20,7 @@ import {
   GroupSchema,
   HealthSchema,
   MeSchema,
+  SessionListSchema,
   MedicineInputSchema,
   MedicineSchema,
   PairRequestSchema,
@@ -65,6 +66,7 @@ const E = {
   badBody: { status: 400, when: 'The body is not valid JSON or does not match the schema (unknown fields are refused)' },
   badOrigin: { status: 403, when: 'The request did not come from the app: the Origin header is not an allowed one' },
   tooBig: { status: 413, when: 'The body is larger than allowed' },
+  readOnly: { status: 403, when: 'The caller is a viewer in this group: viewers only read (code `read_only`)' },
 } as const;
 
 const GROUP = { id: 'The care group id: from POST /api/care/groups or GET /api/care/me' };
@@ -80,6 +82,22 @@ export const ROUTES: RouteDoc[] = [
   {
     method: 'GET', path: '/api/care/me', area: 'family', auth: 'session', summary: 'Who is signed in, and which care groups do they belong to',
     response: { schema: MeSchema }, status: 200, errors: [E.noSession],
+  },
+  {
+    method: 'GET', path: '/api/care/sessions', area: 'family', auth: 'session', summary: "The family member's signed-in sessions, newest use first",
+    description: 'Each session with when it was made and last used, the browser that made it, and which one is this one. Session tokens are never sent (Better Auth\'s own `/api/auth/list-sessions` would send them, so it is turned off).',
+    response: { schema: SessionListSchema }, status: 200, errors: [E.noSession],
+  },
+  {
+    method: 'DELETE', path: '/api/care/sessions/:sid', area: 'family', auth: 'session', summary: 'Sign out one session',
+    description: 'The session is ended on the server; its next request is refused. Ending the current one signs this browser out.',
+    params: { sid: 'A session id from GET /api/care/sessions' }, response: { schema: OK }, status: 200,
+    errors: [E.noSession, { status: 404, when: 'No such session, or it belongs to someone else' }, E.badOrigin],
+  },
+  {
+    method: 'DELETE', path: '/api/care/sessions', area: 'family', auth: 'session', summary: 'Sign out every other session',
+    description: 'Keeps the current session and ends all the others, for example after a lost phone.',
+    response: { schema: OK }, status: 200, errors: [E.noSession, E.badOrigin],
   },
   {
     method: 'POST', path: '/api/care/groups', area: 'family', auth: 'session', summary: 'Create a care group for one person',
@@ -276,6 +294,9 @@ export const ROUTES: RouteDoc[] = [
   },
 ];
 
+// A viewer only reads: every change to a group's data is refused for them.
+for (const r of ROUTES) if (r.method !== 'GET' && r.path.startsWith('/api/care/groups/:id')) r.errors = [...(r.errors ?? []), E.readOnly];
+
 /**
  * Better Auth owns these. They are real endpoints of ours, but their shapes are the library's, so they are
  * described here briefly and not generated. The library has many more under `/api/auth/` (organization
@@ -286,12 +307,28 @@ export const AUTH_ENDPOINTS = [
   { method: 'POST', path: '/api/auth/sign-in/email', body: '{ "email": string, "password": string }', does: 'Signs in; sets the session cookie.' },
   { method: 'POST', path: '/api/auth/sign-out', body: '{}', does: 'Ends the session on the server.' },
   { method: 'GET', path: '/api/auth/get-session', body: '-', does: 'The current session and user, or null.' },
+  { method: 'POST', path: '/api/auth/change-password', body: '{ "currentPassword": string, "newPassword": string, "revokeOtherSessions": true }', does: 'Changes the password and signs out every other session.' },
+  { method: 'POST', path: '/api/auth/delete-user', body: '{ "password": string }', does: 'Deletes the account. A care group only this account belongs to is deleted with it; the only owner of a group others belong to is refused (`LAST_OWNER`).' },
+  { method: 'POST', path: '/api/auth/organization/invite-member', body: '{ "email": string, "role": "member" | "viewer", "organizationId": groupId }', does: 'Owner only. Makes an invitation valid for 7 days. No email is sent: the app shows a link to pass on.' },
+  { method: 'GET', path: '/api/auth/organization/list-invitations?organizationId=', body: '-', does: "The group's invitations." },
+  { method: 'POST', path: '/api/auth/organization/cancel-invitation', body: '{ "invitationId": string }', does: 'Owner only. The link stops working.' },
+  { method: 'GET', path: '/api/auth/organization/get-invitation?id=', body: '-', does: 'One invitation, for its recipient (signed in with the invited email).' },
+  { method: 'POST', path: '/api/auth/organization/accept-invitation', body: '{ "invitationId": string }', does: 'Joins the group with the invited role; the link stops working.' },
+  { method: 'POST', path: '/api/auth/organization/reject-invitation', body: '{ "invitationId": string }', does: 'Declines the invitation.' },
+  { method: 'GET', path: '/api/auth/organization/list-members?organizationId=', body: '-', does: "The group's members with their roles." },
+  { method: 'POST', path: '/api/auth/organization/update-member-role', body: '{ "memberId": string, "role": "owner" | "member" | "viewer", "organizationId": groupId }', does: 'Owner only. A group always keeps an owner.' },
+  { method: 'POST', path: '/api/auth/organization/remove-member', body: '{ "memberIdOrEmail": string, "organizationId": groupId }', does: 'Owner only. Their next request to the group is refused.' },
+  { method: 'POST', path: '/api/auth/organization/leave', body: '{ "organizationId": groupId }', does: 'Leaves the group. The only owner cannot leave.' },
+  { method: 'POST', path: '/api/auth/organization/delete', body: '{ "organizationId": groupId }', does: 'Owner only. Deletes the care group and all its data.' },
 ] as const;
 
 /** The call in `@kaabil/contract`'s typed client that uses each endpoint (`METHOD path`). Tested: each must exist on the client. */
 export const CLIENT_CALLS: Record<string, string> = {
   'GET /api/health': 'client.health()',
   'GET /api/care/me': 'client.family.me()',
+  'GET /api/care/sessions': 'client.sessions.list()',
+  'DELETE /api/care/sessions/:sid': 'client.sessions.end(sessionId)',
+  'DELETE /api/care/sessions': 'client.sessions.endOthers()',
   'POST /api/care/groups': 'client.family.createGroup({ personName, address, lang, consent })',
   'GET /api/care/groups/:id': 'client.family.group(groupId)',
   'PATCH /api/care/groups/:id': 'client.family.updateGroup(groupId, { consent })',
