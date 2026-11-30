@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { forceButtons, hear, render, silence, ui } from '@kaabil/core';
+import { ClipSpeechPort } from '@kaabil/voice';
+import { useCloud } from '../cloud';
 import { getState, update, useAppState } from '../store';
+import { createClipLoader } from '../voice/familyClips';
 import { createPort } from '../voice/speechPort';
+
+const CLIP_REFRESH_MS = 60_000; // new or changed family recordings reach a paired phone within a minute
 
 export type VoiceStatus = 'idle' | 'speaking' | 'listening';
 
@@ -15,7 +20,9 @@ const MIC_DELAY_MS = 300; // the mic opens 300 ms after the app stops speaking
  */
 export function useVoiceLoop() {
   const state = useAppState();
-  const port = useMemo(() => createPort(), []);
+  const port = useMemo(() => new ClipSpeechPort(createPort()), []);
+  const loader = useMemo(() => createClipLoader(port), [port]);
+  const paired = useCloud().paired;
   const [armed, setArmed] = useState(false);
   const [status, setStatus] = useState<VoiceStatus>('idle');
   const [micMessage, setMicMessage] = useState<string | null>(null);
@@ -74,6 +81,17 @@ export function useVoiceLoop() {
       setStat('idle');
     }
   }, [port]);
+
+  // A paired phone plays the family's own recordings of Kaabil's sentences, when there are any.
+  useEffect(() => {
+    if (!paired) {
+      loader.clear();
+      return;
+    }
+    void loader.load();
+    const timer = setInterval(() => void loader.load(), CLIP_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [paired, loader]);
 
   // New app speech arrives: stop listening so it is spoken at once, then run the loop.
   useEffect(() => {
