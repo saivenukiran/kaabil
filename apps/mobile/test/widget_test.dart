@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kaabil/home_surfaces.dart';
 import 'package:kaabil/languages.g.dart';
 import 'package:kaabil/main.dart';
 import 'package:kaabil/screens.dart';
@@ -32,6 +33,28 @@ class FakeVoice extends Voice {
 }
 
 void main() {
+  test('the home-screen widgets and the bubble show the next dose, the day and the family number', () {
+    app.deleteAll();
+    app.finishSetup(); // Metformin 500, 1-0-1: 08:00 and 21:00
+    var s = HomeSurfaces.snapshot(app);
+    expect(s['nextTime'], '08:00');
+    expect(s['nextMed'], contains('Metformin'));
+    expect(s['today'], '0 of 2 taken');
+    expect(s['alerts'], 'No new alerts');
+    expect(s['callLabel'], ''); // no family number yet: the bubble shows no call button
+    app.addContact();
+    app.contacts.last
+      ..name.text = 'Ravi'
+      ..phone.text = '+91 98480 12345';
+    s = HomeSurfaces.snapshot(app);
+    expect(s['callLabel'], 'Call Ravi');
+    expect(s['callTel'], 'tel:+919848012345');
+    app.doses.first.state = DoseState.taken;
+    s = HomeSurfaces.snapshot(app);
+    expect(s['nextTime'], '21:00');
+    expect(s['today'], '1 of 2 taken');
+  });
+
   test('parses a prescription line', () {
     final m = parseMedicine('Metformin 500, 1-0-1')!;
     expect(m.name, 'Metformin 500');
@@ -152,6 +175,9 @@ void main() {
     await tap(find.text('Save and read back'));
     await tap(find.text('Confirm'));
     expect(app.onboarded, isTrue);
+    // A family member set this up, so their home is the family dashboard; the person's screen is one tab away.
+    expect(find.text("${app.name.text}'s day"), findsOneWidget);
+    await tap(find.byIcon(Icons.record_voice_over));
     expect(find.text('ప్రారంభించు'), findsOneWidget);
 
     // Person: start -> Kaabil speaks -> listens -> "I took it" -> confirm -> saved.
@@ -220,6 +246,7 @@ void main() {
 
     app.finishSetup();
     await tester.pump(const Duration(milliseconds: 400));
+    await tap(find.byIcon(Icons.record_voice_over)); // a caregiver's home is the family dashboard
     final hi = languages.firstWhere((l) => l.code == 'hi');
     expect(find.text(hi.start), findsOneWidget);
     await tap(find.text(hi.start));

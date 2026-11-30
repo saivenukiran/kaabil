@@ -45,10 +45,12 @@ export function PersonScreen({ part = '' }: { part?: string }) {
   else if (voice.status === 'speaking') stateWord = language.stateWords.thinking;
   else if (logged) stateWord = `✓ ${language.stateWords.done}${loggedAt ? ` · ${fmtTime(loggedAt)}` : ''}`;
 
-  // What was said so far, oldest first, without the two lines the latest card already shows. A button press is shown as its word.
+  // What was said so far, oldest first, without the lines the latest card already shows. A button press is shown as its word.
+  // What she said is shown under Kaabil's latest line only when she said it after that line; an older answer is just part of the log.
   const lastApp = [...state.transcripts].reverse().find((t) => t.who === 'app');
+  const heardNow = lastHeard && (!lastApp || state.transcripts.lastIndexOf(lastHeard) > state.transcripts.lastIndexOf(lastApp)) ? lastHeard : undefined;
   const history = state.transcripts
-    .filter((t) => t !== lastApp && t !== lastHeard)
+    .filter((t) => t !== lastApp && t !== heardNow)
     .map((t) => ({
       ...t,
       text: t.text.startsWith('[button] ') ? (({ yes: words.yes, no: words.no }) as Record<string, string>)[t.text.slice(9)] ?? t.text.slice(9) : t.text,
@@ -174,7 +176,7 @@ export function PersonScreen({ part = '' }: { part?: string }) {
           <div className={`say-card ${needs.has('hearing') ? 'caption' : ''}`} aria-live="polite">
             <p className="eyebrow">{needs.has('hearing') ? 'Kaabil says · words stay until you answer' : 'Kaabil said'}</p>
             <p className="said" lang={state.lang}>{lastSaid?.text ?? ui(state.lang, 'startHint')}</p>
-            {lastHeard && <p className="heard muted">“{lastHeard.text}”</p>}
+            {heardNow && <p className="heard muted">“{heardNow.text}”</p>}
           </div>
         </div>
       </div>

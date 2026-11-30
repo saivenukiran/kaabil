@@ -1,7 +1,7 @@
 // The first-run setup a family member does: who, about her, what is hard, the medicines. Includes the
 // medicine line parser from the outside (what is accepted, what is refused with a message) and input that
 // should never be trusted (markup, very long text, other scripts).
-import { noText, ONBOARD_BACK, ONBOARD_NEXT, SECTION, attr, clear, click, consoleClean, count, disabled, enabled, fill, go, js, key, pick, remember, see, gone, setField, stored, text, value, wait, tap } from './lib.mjs';
+import { topNav, noText, ONBOARD_BACK, ONBOARD_NEXT, SECTION, attr, clear, click, consoleClean, count, disabled, enabled, fill, go, js, key, pick, remember, see, gone, setField, stored, text, value, wait, tap } from './lib.mjs';
 
 const STEP = (n) => text('.onboard .eyebrow', `Step ${n} of 4`);
 const NAME = '.onboard label:nth-of-type(1) input';
@@ -166,7 +166,7 @@ export const SETUP = [
       fill(MED, 'Atorvastatin 10, OD'),
       click(READ),
       ...tap(ONBOARD_NEXT),
-      see(SECTION.person),
+      see(SECTION.family),
       go('/#family'),
       js("[...document.querySelectorAll('.dose-row')].some((r) => r.textContent.includes('Atorvastatin'))", true),
       count('.dose-row', 3),
@@ -176,9 +176,9 @@ export const SETUP = [
     ],
   },
   {
-    name: 'OB-14 "Skip setup for now" opens her screen; opening the app again offers Open Kaabil, not the setup',
+    name: 'OB-14 "Skip setup for now" opens the family dashboard; opening the app again offers Open Kaabil, not the setup',
     tags: ['ui'],
-    steps: [go('/'), click('button.link-button'), see(SECTION.person), { type: 'navigate', url: 'http://localhost:8080/', required: true }, see('.landing'), text('.landing-cta .btn', 'Open Kaabil'), gone(SECTION.setup), click('.landing-cta .btn'), see(SECTION.person), gone('.landing')],
+    steps: [go('/'), click('button.link-button'), see(SECTION.family), { type: 'navigate', url: 'http://localhost:8080/', required: true }, see('.landing'), text('.landing-cta .btn', 'Open Kaabil'), gone(SECTION.setup), click('.landing-cta .btn'), see(SECTION.family), gone('.landing')],
   },
   {
     name: 'OB-15 What was typed on an earlier step is still there after Back',
@@ -291,5 +291,30 @@ export const SETUP = [
     name: 'OB-19 Step 4: "Create an account or sign in" saves the setup and opens the account page',
     tags: ['ui'],
     steps: [go('/'), ...toStep(4), fill(MED, 'Aspirin 75, OD'), click(READ), see('.share'), click('.share .btn'), see(SECTION.account)],
+  },
+  {
+    name: 'HM-01 Set up by a family member: Kaabil opens on the family dashboard, and the Family tab comes first',
+    tags: ['ui', 'smoke'],
+    steps: [
+      go('/'),
+      click('button.link-button'),
+      see(SECTION.family),
+      js("document.querySelector('nav.top-nav button').dataset.view === 'family'", true),
+      js("document.querySelector('nav.tabbar button').dataset.view === 'family'", true),
+      attr(topNav('family'), 'aria-current', 'page'),
+    ],
+  },
+  {
+    name: 'HM-02 Set up for oneself: Kaabil opens on her own screen, and the Person tab comes first',
+    tags: ['ui', 'smoke'],
+    steps: [
+      go('/'),
+      click('.choice:nth-of-type(2)'),
+      click('button.link-button'),
+      see(SECTION.person),
+      js("document.querySelector('nav.top-nav button').dataset.view === 'person'", true),
+      js("document.querySelector('nav.tabbar button').dataset.view === 'person'", true),
+      attr(topNav('person'), 'aria-current', 'page'),
+    ],
   },
 ];

@@ -26,36 +26,37 @@ export function Btn({ label, sub, tone = 'lavender', onClick, href, disabled, la
   );
 }
 
-export function Mascot({ size = 180, listening = false }: { size?: number; listening?: boolean }) {
+export function Mascot({ size = 180, listening = false, compact = false }: { size?: number; listening?: boolean; compact?: boolean }) {
   return (
-    <div className={`mascot ${listening ? 'listening' : ''}`} style={{ width: size, height: size }} aria-hidden="true">
+    <div className={`mascot ${listening ? 'listening' : ''}`} style={{ width: size, height: compact ? 'auto' : size }} aria-hidden="true">
       <span className="ring" />
       <span className="ring r1" />
-      <img src="/img/mascot.webp" alt="" width={size} height={size} />
+      {/* Kaabil's eyes (canvas Mascot): brows in the text colour, so they show on light and dark screens. */}
+      <svg className="eyes" viewBox="0 0 280 170" width={size * 0.86}>
+        <path className="brows" d="M38 35 Q63 13 90 27 M190 27 Q217 13 242 35" />
+        <g className="lids">
+          <ellipse className="white" cx="76" cy="104" rx="52" ry="55" />
+          <ellipse className="white" cx="204" cy="104" rx="52" ry="55" />
+          <g className="pupils">
+            <circle cx="86" cy="110" r="32" />
+            <circle cx="194" cy="110" r="32" />
+            <circle className="glint" cx="76" cy="99" r="10" />
+            <circle className="glint" cx="184" cy="99" r="10" />
+          </g>
+        </g>
+      </svg>
     </div>
   );
 }
 
 /**
- * The companion's eyes (Doop M25), drawn in SVG so they stay sharp at any size. They keep the .mascot class, and
- * .listening while the microphone is on, so everything that finds the companion by those names still finds it.
+ * Kaabil's eyes at the size of the person's screen (Doop M25): the same drawing as the Mascot, large, with no listening rings
+ * (the status line and its bars say she is listening). Still a .mascot, and .listening while the microphone is on.
  */
 export function Eyes({ listening = false }: { listening?: boolean }) {
   return (
-    <div className={`mascot eyes ${listening ? 'listening' : ''}`} aria-hidden="true">
-      <svg className="eye-art" viewBox="0 0 280 170">
-        <path className="brows" d="M38 35 Q63 13 90 27 M190 27 Q217 13 242 35" fill="none" strokeWidth="12" strokeLinecap="round" />
-        <ellipse cx="76" cy="104" rx="52" ry="55" fill="#fffdfb" />
-        <ellipse cx="204" cy="104" rx="52" ry="55" fill="#fffdfb" />
-        <g className="pupils">
-          <circle cx="86" cy="110" r="32" fill="#23334b" />
-          <circle cx="194" cy="110" r="32" fill="#23334b" />
-          <circle cx="76" cy="99" r="10" fill="#fff" />
-          <circle cx="184" cy="99" r="10" fill="#fff" />
-          <circle cx="96" cy="117" r="5" fill="#8190b7" />
-          <circle cx="204" cy="117" r="5" fill="#8190b7" />
-        </g>
-      </svg>
+    <div className="eyes-hero">
+      <Mascot size={340} listening={listening} compact />
     </div>
   );
 }

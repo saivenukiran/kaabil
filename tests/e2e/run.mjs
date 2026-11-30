@@ -67,7 +67,8 @@ const globalFlags = split(process.env.KAABIL_E2E_GLOBAL);
 const runFlags = split(process.env.KAABIL_E2E_RUN);
 const want = flag('--suite') ? flag('--suite').split(',') : Object.keys(SUITES).filter((s) => s !== 'resilience');
 const grep = flag('--grep');
-const grepInvert = flag('--grep-invert');
+// The eyes blink and glance, so "the mascot does not move" holds only with reduced motion on: it runs in that run (see the top of this file), not in the default one.
+const grepInvert = flag('--grep-invert') ?? (!flag('--grep') && !globalFlags.includes('--reduced-motion') ? '@motion' : undefined);
 const results = flag('--output') ?? 'test-results';
 
 const unknown = want.filter((s) => !(s in SUITES));
