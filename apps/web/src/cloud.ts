@@ -57,7 +57,7 @@ const store = {
 export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof TypeError ? 'Cannot reach the server.' : String(e));
 
 /** Runs a call and shows its error on the screen instead of throwing. */
-async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
+export async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
   try {
     const r = await f();
     if (cloud.error) set({ error: '' });
