@@ -23,6 +23,27 @@ export interface Config {
   logLevel: string;
   /** A Cloudflare Realtime TURN key, so calls can connect through a relay when a direct path is blocked. Optional. */
   turn?: { keyId: string; apiToken: string };
+  /** Cloud speech to text: which providers, in which order, with what limits. Optional: tests leave it out. */
+  speech?: SpeechConfig;
+}
+
+/** The speech providers the server knows. A provider with no key (or address) is skipped. */
+export const SPEECH_PROVIDERS = ['sarvam', 'custom', 'openai'] as const;
+export type SpeechProvider = (typeof SPEECH_PROVIDERS)[number];
+
+export interface SpeechConfig {
+  /** Tried first to last. `openai` may only be last: it is the final fallback. */
+  order: SpeechProvider[];
+  sarvamKey?: string;
+  openaiKey?: string;
+  /** A speech service of our own: the server posts the audio to this address and expects `{ "text": "…" }` back. */
+  customUrl?: string;
+  customToken?: string;
+  /** How long one provider gets before the next is tried. */
+  timeoutMs: number;
+  /** Cost guard: calls per paired phone per day, and for the whole server per day. */
+  maxCallsPerDevicePerDay: number;
+  maxCallsPerDay: number;
 }
 
 type Env = Record<string, string | undefined>;
@@ -74,6 +95,33 @@ export function readTimeZone(value: string): string {
   return value;
 }
 
+/**
+ * Speech settings. A wrong order stops the server at start: a typo here would otherwise send people's
+ * voices to a provider nobody chose. OpenAI is the last resort by decision, so it must be last.
+ */
+export function readSpeech(env: Env, read?: (p: string) => string): SpeechConfig {
+  const raw = (env.SPEECH_ORDER ?? 'sarvam,custom,openai').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const order: SpeechProvider[] = [];
+  for (const name of raw) {
+    if (!(SPEECH_PROVIDERS as readonly string[]).includes(name)) throw new Error(`SPEECH_ORDER has an unknown provider "${name.slice(0, 30)}" (use ${SPEECH_PROVIDERS.join(', ')})`);
+    if (order.includes(name as SpeechProvider)) throw new Error(`SPEECH_ORDER lists "${name}" twice`);
+    order.push(name as SpeechProvider);
+  }
+  if (order.includes('openai') && order[order.length - 1] !== 'openai') throw new Error('SPEECH_ORDER: openai may only be the last provider (it is the last resort)');
+  const customUrl = env.SPEECH_CUSTOM_URL?.trim() || undefined;
+  if (customUrl) readOrigin('SPEECH_CUSTOM_URL', customUrl);
+  return {
+    order,
+    sarvamKey: readSecret(env, 'SARVAM_API_KEY', read),
+    openaiKey: readSecret(env, 'OPENAI_API_KEY', read),
+    customUrl,
+    customToken: readSecret(env, 'SPEECH_CUSTOM_TOKEN', read),
+    timeoutMs: readNumber(env, 'SPEECH_TIMEOUT_MS', 8_000, 1_000, 60_000),
+    maxCallsPerDevicePerDay: readNumber(env, 'SPEECH_MAX_CALLS_PER_DEVICE_PER_DAY', 200, 1, 100_000),
+    maxCallsPerDay: readNumber(env, 'SPEECH_MAX_CALLS_PER_DAY', 2_000, 1, 1_000_000),
+  };
+}
+
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
 /**
@@ -117,6 +165,7 @@ export function loadConfig(env: Env = process.env, read?: (p: string) => string)
     sweepEveryMs: readNumber(env, 'SWEEP_EVERY_MS', 60_000, 1_000, 60 * 60_000),
     logLevel: env.LOG_LEVEL ?? 'info',
     ...(turn ? { turn } : {}),
+    speech: readSpeech(env, read),
   };
 }
 
