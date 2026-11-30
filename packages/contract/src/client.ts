@@ -177,8 +177,13 @@ export function createClient(options: ClientOptions = {}) {
 
     voice: {
       status: () => send('GET', '/api/voice/status', VoiceStatusSchema, { headers: deviceToken ? deviceHeaders() : {} }),
-      stt: async (audio: Blob, lang: string) => {
-        const res = await doFetch(`${base}/api/voice/stt?lang=${encodeURIComponent(lang)}`, { method: 'POST', headers: { 'content-type': audio.type || 'audio/webm', ...(deviceToken ? deviceHeaders() : {}) }, body: audio });
+      /**
+       * Cloud speech to text for one short answer. The audio leaves the phone, so the caller must have asked the person
+       * (or their family) first: `consented: true` says so, and the server refuses without it. Returns text only.
+       */
+      stt: async (audio: Blob, lang: string, opts: { consented: true }) => {
+        void opts;
+        const res = await doFetch(`${base}/api/device/stt?lang=${encodeURIComponent(lang)}`, { method: 'POST', headers: { 'content-type': audio.type || 'audio/webm', 'x-speech-consent': 'yes', ...(deviceToken ? deviceHeaders() : {}) }, body: audio });
         if (!res.ok) throw new ApiError(res.status, 'stt_failed', `Speech recognition failed (${res.status})`);
         return SttResultSchema.parse(await res.json());
       },

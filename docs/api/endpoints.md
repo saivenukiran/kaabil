@@ -29,6 +29,7 @@ Start with the [guide](README.md) for conventions (errors, sign-in, live events)
 | GET | `/api/device/events` | device | Live events for the person's phone: a server-sent-events stream |
 | GET | `/api/device/poll` | device | The phone's events by long polling |
 | GET | `/api/voice/status` | none | Is cloud speech or voice available? |
+| POST | `/api/device/stt` | device | Turn one short spoken answer into text (cloud speech) |
 | GET | `/api/care/groups/:id/voice` | session | The sentences Kaabil says to this person, and which have your recording |
 | PUT | `/api/care/groups/:id/voice/:hash` | session | Save your recording of one sentence |
 | GET | `/api/care/groups/:id/voice/:hash/audio` | session | Play back a saved recording (family) |
@@ -1070,7 +1071,7 @@ client.device.events({ onEvent })   // falls back to this endpoint by itself
 
 Who may call it: anyone.
 
-Both say `key not set` until a provider key is configured on the server. No provider is wired yet: see `docs/api/voice.md`.
+`stt` is `ready` when at least one speech provider is set up on the server, else `key not set`. `providers` lists the ones that are set up, in the order they are tried, never a key. `tts` is `key not set`: cloud voice is not wired. See `docs/api/voice.md`.
 
 Success: **200**
 
@@ -1078,6 +1079,7 @@ Success: **200**
 |---|---|---|---|
 | `stt` | one of "ready", "key not set" | yes |  |
 | `tts` | one of "ready", "key not set" | yes |  |
+| `providers` | array of one of "sarvam", "custom", "openai" | no |  |
 
 With curl
 
@@ -1089,6 +1091,62 @@ With the typed client (`@kaabil/contract`)
 
 ```ts
 client.voice.status()
+```
+
+### `POST /api/device/stt`
+
+**Turn one short spoken answer into text (cloud speech)**
+
+Who may call it: the person's paired phone (`Authorization: Bearer <device token>`).
+
+The body is the audio itself, up to 1.5 MB, one short answer (a few seconds). Needs the header `x-speech-consent: yes`: the app has asked and the person (or family) agreed that this audio goes to a speech provider. The server tries its providers in order (Sarvam, then a speech service of our own if set, OpenAI only as the last resort) and returns **text only**: Kaabil's word rules decide what it means, never the provider. The audio is not stored and not logged. Limits: 12 calls a minute and a daily cap per phone, and a daily cap for the server.
+
+Query
+
+| Name | Meaning |
+|---|---|
+| `lang` | One of te, en, hi, ta, kn, ml, bn |
+
+Headers to send
+
+| Header | Value |
+|---|---|
+| `x-speech-consent` | `yes` |
+| `content-type` | `audio/wav` |
+
+Request body
+
+The audio bytes (`audio/wav (or webm, ogg, mp4, mpeg)`).
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `text` | string | yes |  |
+| `provider` | one of "sarvam", "custom", "openai" | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The device token is missing, malformed, revoked or unknown |
+| 400 | No consent (`consent_required`), an unknown language (`invalid_lang`), or empty or too short audio (`too_short`) |
+| 413 | Over 1.5 MB |
+| 415 | An audio type that is not accepted (`unsupported_audio`) |
+| 429 | Too many calls a minute (`rate_limited`) or the daily cap is reached (`speech_limit`) |
+| 502 | Every provider failed or was too slow (`speech_unavailable`): use the buttons or type |
+| 503 | No speech provider is set up on this server (`speech_not_configured`) |
+
+With curl
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $DEVICE_TOKEN" -H "x-speech-consent: yes" -H "content-type: audio/wav" --data-binary @clip.wav "$BASE/api/device/stt"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.voice.stt(audio, lang, { consented: true })
 ```
 
 ### `GET /api/care/groups/:id/voice`

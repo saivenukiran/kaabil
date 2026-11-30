@@ -30,6 +30,7 @@ import {
   RemindNowSchema,
   UpdateGroupSchema,
   VoiceOverviewSchema,
+  SttResultSchema,
   VoiceStatusSchema,
 } from './schemas';
 
@@ -193,8 +194,17 @@ export const ROUTES: RouteDoc[] = [
   // ---- voice
   {
     method: 'GET', path: '/api/voice/status', area: 'voice', auth: 'none', summary: 'Is cloud speech or voice available?',
-    description: 'Both say `key not set` until a provider key is configured on the server. No provider is wired yet: see `docs/api/voice.md`.',
+    description: '`stt` is `ready` when at least one speech provider is set up on the server, else `key not set`. `providers` lists the ones that are set up, in the order they are tried, never a key. `tts` is `key not set`: cloud voice is not wired. See `docs/api/voice.md`.',
     response: { schema: VoiceStatusSchema }, status: 200,
+  },
+  {
+    method: 'POST', path: '/api/device/stt', area: 'voice', auth: 'device', summary: 'Turn one short spoken answer into text (cloud speech)',
+    description: 'The body is the audio itself, up to 1.5 MB, one short answer (a few seconds). Needs the header `x-speech-consent: yes`: the app has asked and the person (or family) agreed that this audio goes to a speech provider. The server tries its providers in order (Sarvam, then a speech service of our own if set, OpenAI only as the last resort) and returns **text only**: Kaabil\'s word rules decide what it means, never the provider. The audio is not stored and not logged. Limits: 12 calls a minute and a daily cap per phone, and a daily cap for the server.',
+    query: { lang: 'One of te, en, hi, ta, kn, ml, bn' },
+    headers: { 'x-speech-consent': 'yes', 'content-type': 'audio/wav' },
+    request: { raw: 'The audio bytes', contentType: 'audio/wav (or webm, ogg, mp4, mpeg)' },
+    response: { schema: SttResultSchema }, status: 200,
+    errors: [E.badToken, { status: 400, when: 'No consent (`consent_required`), an unknown language (`invalid_lang`), or empty or too short audio (`too_short`)' }, { status: 413, when: 'Over 1.5 MB' }, { status: 415, when: 'An audio type that is not accepted (`unsupported_audio`)' }, { status: 429, when: 'Too many calls a minute (`rate_limited`) or the daily cap is reached (`speech_limit`)' }, { status: 502, when: 'Every provider failed or was too slow (`speech_unavailable`): use the buttons or type' }, { status: 503, when: 'No speech provider is set up on this server (`speech_not_configured`)' }],
   },
   {
     method: 'GET', path: '/api/care/groups/:id/voice', area: 'voice', auth: 'session', summary: "The sentences Kaabil says to this person, and which have your recording",
@@ -315,6 +325,7 @@ export const CLIENT_CALLS: Record<string, string> = {
   'GET /api/device/ice': 'client.device.iceServers()',
   'GET /api/device/poll': 'client.device.events({ onEvent })   // falls back to this endpoint by itself',
   'GET /api/voice/status': 'client.voice.status()',
+  'POST /api/device/stt': 'client.voice.stt(audio, lang, { consented: true })',
   'GET /api/care/groups/:id/voice': 'client.family.voice(groupId)',
   'PUT /api/care/groups/:id/voice/:hash': 'client.family.uploadClip(groupId, textHash, audioBlob, true)',
   'GET /api/care/groups/:id/voice/:hash/audio': 'client.family.clipAudio(groupId, textHash)',

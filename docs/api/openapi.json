@@ -3617,7 +3617,7 @@
           "voice"
         ],
         "summary": "Is cloud speech or voice available?",
-        "description": "Both say `key not set` until a provider key is configured on the server. No provider is wired yet: see `docs/api/voice.md`.",
+        "description": "`stt` is `ready` when at least one speech provider is set up on the server, else `key not set`. `providers` lists the ones that are set up, in the order they are tried, never a key. `tts` is `key not set`: cloud voice is not wired. See `docs/api/voice.md`.",
         "operationId": "getApiVoiceStatus",
         "parameters": [],
         "responses": {
@@ -3641,6 +3641,17 @@
                         "ready",
                         "key not set"
                       ]
+                    },
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "sarvam",
+                          "custom",
+                          "openai"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -3649,6 +3660,161 @@
                   ],
                   "additionalProperties": false
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/device/stt": {
+      "post": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Turn one short spoken answer into text (cloud speech)",
+        "description": "The body is the audio itself, up to 1.5 MB, one short answer (a few seconds). Needs the header `x-speech-consent: yes`: the app has asked and the person (or family) agreed that this audio goes to a speech provider. The server tries its providers in order (Sarvam, then a speech service of our own if set, OpenAI only as the last resort) and returns **text only**: Kaabil's word rules decide what it means, never the provider. The audio is not stored and not logged. Limits: 12 calls a minute and a daily cap per phone, and a daily cap for the server.",
+        "operationId": "postApiDeviceStt",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "One of te, en, hi, ta, kn, ml, bn",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-speech-consent",
+            "in": "header",
+            "required": true,
+            "description": "Send `yes`",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "content-type",
+            "in": "header",
+            "required": true,
+            "description": "Send `audio/wav`",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "type": "string",
+                      "enum": [
+                        "sarvam",
+                        "custom",
+                        "openai"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "provider"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No consent (`consent_required`), an unknown language (`invalid_lang`), or empty or too short audio (`too_short`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The device token is missing, malformed, revoked or unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Over 1.5 MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "An audio type that is not accepted (`unsupported_audio`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many calls a minute (`rate_limited`) or the daily cap is reached (`speech_limit`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Every provider failed or was too slow (`speech_unavailable`): use the buttons or type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No speech provider is set up on this server (`speech_not_configured`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "audio/wav": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
               }
             }
           }

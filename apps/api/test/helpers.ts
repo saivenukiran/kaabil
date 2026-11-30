@@ -19,7 +19,7 @@ export const T0 = Date.UTC(2026, 10, 27, 18, 30);
 export const MIN = 60_000;
 export const HOUR = 60 * MIN;
 
-export async function makeApp(overrides: Partial<Config> = {}) {
+export async function makeApp(overrides: Partial<Config> = {}, depsOverride: Partial<Deps> = {}) {
   const client = new PGlite();
   const db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder });
@@ -38,7 +38,7 @@ export async function makeApp(overrides: Partial<Config> = {}) {
   };
   const clock = { t: T0 + 6 * HOUR };
   const auth = createAuth({ db, secret: config.authSecret, baseUrl: config.baseUrl, trustedOrigins: [], rateLimit: false });
-  const deps: Deps = { db, auth, bus: new Bus(), config, now: () => clock.t, log: pino({ level: 'silent' }) };
+  const deps: Deps = { db, auth, bus: new Bus(), config, now: () => clock.t, log: pino({ level: 'silent' }), ...depsOverride };
   const app = createApp(deps);
   return { app, deps, clock, close: () => client.close() };
 }
