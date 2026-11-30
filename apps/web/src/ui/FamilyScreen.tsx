@@ -120,6 +120,8 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
   const view = cloud.familyView(link);
   const state = view ?? local;
   const ack = (id: string) => (view ? void cloud.acknowledgeAlert(id) : update((s) => acknowledge(s, id)));
+  // A viewer only reads (docs/fsd/09); the server refuses their changes too.
+  const readOnly = link.group?.role === 'viewer';
   const extras = useExtras();
   const name = state.person.name || 'Person';
   const slots = state.medicines.flatMap((m) => m.times.map((t) => ({ m, t, s: slotStatus(state, m.id, t) })));
@@ -165,7 +167,7 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
 
           <div className="section-head">
             <p className="lbl">Alerts {openAlerts.length > 0 && <span className="badge">{openAlerts.length} new</span>}</p>
-            {openAlerts.length > 1 && <button type="button" className="mini" onClick={() => openAlerts.forEach((a) => ack(a.id))}>Acknowledge all</button>}
+            {!readOnly && openAlerts.length > 1 && <button type="button" className="mini" onClick={() => openAlerts.forEach((a) => ack(a.id))}>Acknowledge all</button>}
           </div>
           {state.alerts.length === 0 && <div className="card muted">No alerts.</div>}
           {[...state.alerts].reverse().map((a) => (
@@ -173,7 +175,7 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
               <p className="eyebrow">{ALERT_TEXT[a.kind].eyebrow} · {fmtTime(a.atMs)}{a.acknowledged ? ' · acknowledged' : ''}</p>
               <b>{ALERT_TEXT[a.kind].title}</b>
               <p className="small muted">In-app: {a.delivery.inApp} · Push: {a.delivery.push}</p>
-              {!a.acknowledged && <div style={{ marginTop: 8 }}><button type="button" className="mini" onClick={() => ack(a.id)}>Acknowledge</button></div>}
+              {!a.acknowledged && !readOnly && <div style={{ marginTop: 8 }}><button type="button" className="mini" onClick={() => ack(a.id)}>Acknowledge</button></div>}
             </div>
           ))}
 
@@ -204,14 +206,16 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
           <div className="section-head"><p className="lbl">Do next</p></div>
           <div className="tiles">
             {view
-              ? link.group!.devices.length > 0 && <button type="button" className="tile" onClick={() => void cloud.remindHerNow()}><b>Test a reminder</b><span>The person’s phone reminds them now</span></button>
+              ? !readOnly && link.group!.devices.length > 0 && <button type="button" className="tile" onClick={() => void cloud.remindHerNow()}><b>Test a reminder</b><span>The person’s phone reminds them now</span></button>
               : next && <button type="button" className="tile" onClick={() => { update((s) => jumpTo(s, next.t)); openPerson?.(); }}><b>Test a reminder</b><span>Jump to {next.t} and see the person’s screen</span></button>}
             {openSettings && <button type="button" className="tile" onClick={openSettings}><b>Emergency card</b><span>{extras.card.bloodGroup ? 'Filled in' : 'Blood group missing'}</span></button>}
             {openVoice && <button type="button" className="tile" onClick={openVoice}><b>Voice check</b><span>Hear what the person hears</span></button>}
-            <a className="tile" href="#medicines" style={{ color: 'inherit', textDecoration: 'none' }}><b>+ Add a medicine</b><span>Type it the way the doctor wrote it</span></a>
+            {!readOnly && <a className="tile" href="#medicines" style={{ color: 'inherit', textDecoration: 'none' }}><b>+ Add a medicine</b><span>Type it the way the doctor wrote it</span></a>}
           </div>
 
-          <div style={{ marginTop: 16 }}><Setup state={state} /></div>
+          {readOnly
+            ? <p className="card muted" style={{ marginTop: 16 }}>You can see this care group but not change it. Its owner can make you a member.</p>
+            : <div style={{ marginTop: 16 }}><Setup state={state} /></div>}
         </div>
       </div>
     </section>

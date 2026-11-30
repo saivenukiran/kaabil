@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fmtTime } from '@kaabil/core';
 import type { PairingCode } from '@kaabil/contract';
 import * as cloud from '../cloud';
 import { useAppState } from '../store';
 import { Btn } from './parts';
+import { InviteCard, People, YourAccount } from './AccountParts';
 
 /** Sign in as family, pick the care group, make a pairing code, or make this browser her phone. */
 export function AccountScreen({ openFamily, openPerson }: { openFamily: () => void; openPerson: () => void }) {
@@ -16,6 +17,14 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
   const [code, setCode] = useState<PairingCode | null>(null);
   const [phoneCode, setPhoneCode] = useState('');
   const [busy, setBusy] = useState(false);
+  // An invitation link (#invite/<id>) opens this screen with the invitation on top.
+  const inviteFromHash = () => /^#invite\/([\w-]+)$/.exec(window.location.hash)?.[1] ?? '';
+  const [inviteId, setInviteId] = useState(inviteFromHash);
+  useEffect(() => {
+    const on = () => { const id = inviteFromHash(); if (id) setInviteId(id); };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
   const phoneDigits = phoneCode.replace(/\D/g, '');
   const run = async (f: () => Promise<unknown>) => { setBusy(true); try { await f(); } finally { setBusy(false); } };
 
@@ -23,6 +32,7 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
     <section className="family" aria-label="Account and sync">
       <h2 className="title" style={{ marginBottom: 12 }}>Account and sync</h2>
       {link.error && <p className="notice" role="alert">{link.error}</p>}
+      {inviteId && <InviteCard id={inviteId} signedIn={!!link.me} onDone={() => { setInviteId(''); window.history.replaceState(null, '', '#account'); }} />}
       <div className="family-grid">
         <div>
           <div className="card">
@@ -67,7 +77,7 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
               <h3>{link.group.personName}'s phone</h3>
               <p className="small muted">Make a one-time code, then type it on the person’s phone (in the Kaabil app, or in this web app under Account and sync).</p>
               {/* Not tied to `busy`: the group appears while its creation is still finishing, and the press must work then too. */}
-              <Btn label="Make a pairing code" disabled={link.group.role !== 'owner'} sub={link.group.role !== 'owner' ? 'Only the owner can' : undefined} onClick={() => void run(async () => setCode((await cloud.pairingCode()) ?? null))} />
+              <Btn label="Make a pairing code" disabled={link.group.role === 'viewer'} sub={link.group.role === 'viewer' ? 'Viewers cannot' : undefined} onClick={() => void run(async () => setCode((await cloud.pairingCode()) ?? null))} />
               {code && (
                 <div aria-live="polite">
                   <p className="title" style={{ letterSpacing: 4 }}>{code.code.replace(/(\d{4})(\d{4})/, '$1 $2')}</p>
@@ -78,13 +88,14 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
                 {link.group.devices.map((d) => (
                   <li key={d.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                     <span><b>{d.name}</b><br /><span className="small muted">{d.lastSeenAt ? `Last seen ${fmtTime(d.lastSeenAt)}` : 'Not seen yet'}</span></span>
-                    {link.group!.role === 'owner' && <button type="button" className="mini danger" onClick={() => void cloud.revokeDevice(d.id)}>Remove</button>}
+                    {link.group!.role !== 'viewer' && <button type="button" className="mini danger" onClick={() => void cloud.revokeDevice(d.id)}>Remove</button>}
                   </li>
                 ))}
                 {link.group.devices.length === 0 && <li className="muted small">No phone paired yet.</li>}
               </ul>
             </div>
           )}
+          {link.group && link.me && <People key={link.group.id} group={link.group} myEmail={link.me.user.email} />}
         </div>
 
         <div>
@@ -106,6 +117,7 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
               </form>
             )}
           </div>
+          {link.me && <YourAccount />}
         </div>
       </div>
     </section>
