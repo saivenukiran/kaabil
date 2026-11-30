@@ -2,6 +2,7 @@
   "name": "@kaabil/web",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Kaabil Hain Hum web app (Round 2 prototype)",
   "type": "module",
   "scripts": {

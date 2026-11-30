@@ -2,6 +2,7 @@
   "name": "@kaabil/testpage",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "description": "A plain static page with a family phone and the person's phone side by side, wired to the real backend. For testing the whole prototype until the real screens are connected.",
   "type": "module",
   "scripts": {

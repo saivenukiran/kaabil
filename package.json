@@ -1,6 +1,7 @@
 {
   "name": "kaabil",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "version": "0.1.0",
   "description": "Kaabil Hain Hum: voice-first medicine and scam-safety companion (Round 2 prototype)",
   "type": "module",

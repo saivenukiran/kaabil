@@ -2,6 +2,7 @@
   "name": "@kaabil/api",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Kaabil API: sign-in, care groups, pairing, plan sync, doses, alerts and live events.",
   "type": "module",
   "scripts": {

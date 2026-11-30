@@ -95,6 +95,10 @@ A [Turborepo](https://turborepo.dev) monorepo (pnpm workspaces): `apps/web` is t
 
 See [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
+## Licence
+
+All rights reserved. The code is public so it can be read (for example by the hackathon judges), but it is not open source: please do not copy, modify, redistribute or host it, or train a model on it, without the authors' written consent. See [LICENSE](LICENSE).
+
 ## Privacy and security
 
 - The person's voice is never recorded or stored. A family member can record their own voice reading Kaabil's fixed sentences, with their consent; those recordings are stored on the server so the person's phone can play them, and can be deleted at any time. The backend keeps the family's account, the plan, dose records and alerts; it does not receive transcripts. Demo data is fictional.

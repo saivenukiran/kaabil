@@ -2,6 +2,7 @@
   "name": "@kaabil/contract",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "description": "Kaabil API contract: request and response schemas, types and a small typed client shared by the server and the web app.",
   "type": "module",
   "exports": {
