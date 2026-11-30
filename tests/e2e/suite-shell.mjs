@@ -18,7 +18,7 @@ const T = { ui: 'ui', desk: 'desktop' };
 
 export const SHELL = [
   {
-    name: 'SH-01 A first visit opens the four-step setup',
+    name: 'SH-01 The setup opens on its first of four steps',
     tags: ['ui', 'smoke'],
     requirements: ['first-run'],
     steps: [
@@ -34,6 +34,56 @@ export const SHELL = [
       consoleClean(),
       networkClean(),
     ],
+  },
+  {
+    name: 'LP-01 A first visit opens the landing page, not the setup',
+    tags: ['ui', 'smoke'],
+    requirements: ['first-run'],
+    steps: [
+      goPlain('/'),
+      title('Kaabil Hain Hum'),
+      see('.landing'),
+      text('h1', 'A voice companion for the people we look after'),
+      count('h1', 1),
+      see('.landing-cta .btn'),
+      gone('.onboard'),
+      gone('.tabbar'),
+      js('document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1', true),
+      consoleClean(),
+      networkClean(),
+    ],
+  },
+  {
+    name: 'LP-02 Try Kaabil opens the first step of the setup',
+    tags: ['ui', 'smoke'],
+    requirements: ['first-run'],
+    steps: [
+      goPlain('/'),
+      click('.landing-cta .btn'),
+      see(SECTION.setup),
+      text('.onboard .eyebrow', 'Step 1 of 4'),
+      js("location.hash === '#setup'", true),
+      gone('.landing'),
+      consoleClean(),
+    ],
+  },
+  {
+    name: 'LP-03 Someone who has set up goes straight to her screen',
+    tags: ['ui'],
+    steps: [
+      goPlain('/'),
+      click('.landing-cta .btn'),
+      click('button.link-button'),
+      see(SECTION.person),
+      goPlain('/'),
+      see(SECTION.person),
+      gone('.landing'),
+    ],
+  },
+  {
+    name: 'LP-04 The landing page has its own address',
+    tags: ['ui'],
+    steps: [goPlain('/#welcome'), see('.landing'), text('h1', 'A voice companion'), consoleClean()],
   },
   {
     name: 'SH-02 Every view opens from its own address (${view})',
@@ -54,13 +104,13 @@ export const SHELL = [
   {
     name: 'SH-04 An unknown address fragment does not break the app',
     tags: ['ui', 'error'],
-    steps: [go('/#no-such-view'), see('.app'), see('main'), text('.onboard .eyebrow', 'Step 1 of 4'), consoleClean()],
+    steps: [go('/#no-such-view'), see('.landing'), see('main'), text('h1', 'A voice companion'), consoleClean()],
   },
   {
     name: 'SH-05 A deep link path opens the app instead of an error page',
     tags: ['ui', 'error'],
     path: '/some/deep/link',
-    steps: [go('/some/deep/link'), title('Kaabil Hain Hum'), see('.app'), consoleClean()],
+    steps: [go('/some/deep/link'), title('Kaabil Hain Hum'), see('main'), consoleClean()],
   },
   {
     name: 'SH-06 The top bar moves between views and marks the current one',
@@ -89,7 +139,7 @@ export const SHELL = [
     tags: ['mobile', 'ui'],
     steps: [
       // Skip setup on the plain page (demo mode off, as a real user sees it), then turn demo mode on to see all six More items.
-      goPlain('/'), click('button.link-button'), goPlain('/?demo#person'),
+      goPlain('/#setup'), click('button.link-button'), goPlain('/?demo#person'),
       see('nav.tabbar'),
       count('nav.tabbar button', 4),
       click('nav.tabbar button:nth-child(2)'),

@@ -10,7 +10,9 @@ const WAIT_AFTER_GROUP = Number(process.env.KAABIL_E2E_AFTER_GROUP_MS ?? 3000);
 // The first page of a script opens with ?demo: since PR #33 the demo controls and the clock are off by default.
 // KAABIL_E2E_DEMO=0 opens the plain page. A script about the plain page uses goPlain.
 const withDemo = (p) => (process.env.KAABIL_E2E_DEMO === '0' ? p : p.replace(/^\/(#.*)?$/, (_m, h) => `/?demo${h ?? ''}`));
-export const go = (path = '/') => ({ type: 'navigate', url: U + withDemo(path), required: true });
+// A new visitor now sees the landing page first (LP-01). The scripts that are about setup, and every script that starts from a fresh browser,
+// open #setup instead; the landing page has its own scripts, which use goPlain('/').
+export const go = (path = '/') => ({ type: 'navigate', url: U + withDemo(path === '/' ? '/#setup' : path), required: true });
 export const goPlain = (path = '/') => ({ type: 'navigate', url: U + path, required: true });
 export const click = (selector, more = {}) => ({ type: 'click', selector, ...more });
 export const must = (step) => ({ ...step, required: true });
