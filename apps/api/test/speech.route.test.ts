@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SttResultSchema, VoiceStatusSchema, VOICE_MAX_BYTES } from '@kaabil/contract';
 import { readSpeech } from '../src/config';
 import { familyWithGroup, HOUR, makeApp, pairPhone, type TestApp } from './helpers';
@@ -30,11 +30,16 @@ const wav = (size = 4000) => {
 let t: TestApp;
 let token: string;
 beforeAll(async () => {
-  t = await makeApp({ speech: readSpeech({ SARVAM_API_KEY: KEY_SARVAM, OPENAI_API_KEY: KEY_OPENAI, SPEECH_MAX_CALLS_PER_DEVICE_PER_DAY: '5', SPEECH_MAX_CALLS_PER_DAY: '8' }) }, { fetch: fakeFetch });
+  // The providers take the global fetch when the app is built, so stubbing it first keeps the shared test helper untouched.
+  vi.stubGlobal('fetch', fakeFetch);
+  t = await makeApp({ speech: readSpeech({ SARVAM_API_KEY: KEY_SARVAM, OPENAI_API_KEY: KEY_OPENAI, SPEECH_MAX_CALLS_PER_DEVICE_PER_DAY: '5', SPEECH_MAX_CALLS_PER_DAY: '8' }) });
   const { f, groupId } = await familyWithGroup(t, 'speech1@example.test');
   token = await pairPhone(t, f, groupId);
 });
-afterAll(() => t.close());
+afterAll(() => {
+  vi.unstubAllGlobals();
+  t.close();
+});
 
 const stt = (body: Uint8Array | undefined, headers: Record<string, string> = {}, query = 'lang=te', tok: string | null = token) =>
   t.app.request(`/api/device/stt?${query}`, {
