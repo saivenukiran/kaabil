@@ -68,9 +68,25 @@ A family member records their own voice reading one of Kaabil's sentences, and t
 - It is the family member's own voice. The person's voice is never recorded or stored.
 - Making synthetic speech *in* a family member's voice (voice cloning) is **not built**. It would need the voice owner's explicit consent, a provider whose terms allow it and a clear label on screen (issue 198).
 
-## Cloud voice (Vertex AI): tested, not wired in
+## Cloud speech to text: the server route (no app calls it yet)
 
-`GET /api/voice/status` answers `{ "stt": "key not set", "tts": "key not set" }`. **No cloud speech or voice provider is connected to the app**, and the typed client's `voice.stt` method has no server route yet.
+`POST /api/device/stt?lang=te` turns **one short spoken answer into text** for the person's paired phone. The body is the audio itself (up to 1.5 MB, `audio/wav`, `webm`, `ogg`, `mp4` or `mpeg`). The server tries its providers in order and returns `{ "text": "…", "provider": "sarvam" }`. The word rules in `@kaabil/core` still decide what the text means; a provider only supplies words.
+
+| Provider | Set by | Notes |
+|---|---|---|
+| `sarvam` | `SARVAM_API_KEY` | Sarvam speech to text, model `saaras:v4`, language `te-IN`, `en-IN` and the other Indian languages |
+| `custom` | `SPEECH_CUSTOM_URL` (and `SPEECH_CUSTOM_TOKEN`) | A speech service of our own: the server posts the audio to that address and expects `{ "text": "…" }` back. It must be `https`, unless it runs on this machine or on the compose network (a name with no dots, such as `http://stt:9000`) |
+| `openai` | `OPENAI_API_KEY` | Model `gpt-transcribe`. **Only ever the last resort** |
+
+- **Order:** `SPEECH_ORDER`, default `sarvam,custom,openai`. A provider with no key or address is skipped. The server refuses to start if `openai` is not last, a name is unknown or one is repeated. A provider that fails or takes longer than `SPEECH_TIMEOUT_MS` (8 s) hands over to the next; if all fail the answer is `502 speech_unavailable` and the app uses its buttons and typing.
+- **Consent:** the audio goes to another company, so the call needs the header `x-speech-consent: yes`, which the app sends only after it has asked the person or their family. The typed client makes this explicit: `client.voice.stt(audio, lang, { consented: true })`.
+- **Privacy:** the audio is held in memory for the call and not stored. The log has the provider, the size and the time, never the audio, the words or a key. The first bytes must match the audio type (else `400 not_audio`), so junk never reaches a paid provider. A transcript is cut at 300 characters so a long speech can never be read as an answer.
+- **Cost guard:** 12 calls a minute per phone, `SPEECH_MAX_CALLS_PER_DEVICE_PER_DAY` (200) per phone and `SPEECH_MAX_CALLS_PER_DAY` (2,000) for the server, counted per UTC day. Over a cap the answer is `429 speech_limit`.
+- **Status:** `GET /api/voice/status` says `stt: "ready"` and lists the provider names (never a key) when at least one is set up, else `key not set`.
+- **Tested** with fake providers only (order, fallback, a provider that hangs, caps, consent, the log). No test and no smoke check calls a real provider, and no key is in the repository.
+- **Not built:** a screen that asks for consent and calls it, text to speech in the cloud, and any use of the route by the apps.
+
+## Cloud voice (Vertex AI): tested, not a provider
 
 We did test whether a fast Vertex AI Gemini model could recognise Telugu answers, on 40 fictional phrases spoken by a synthetic voice (clean and with added noise):
 

@@ -61,6 +61,13 @@ services:
       # Optional: a Cloudflare Realtime TURN key, so calls connect through a relay when the direct path is blocked. Empty = public STUN only.
       CF_TURN_KEY_ID: ${CF_TURN_KEY_ID:-}
       CF_TURN_API_TOKEN: ${CF_TURN_API_TOKEN:-}
+      # Optional cloud speech to text (docs/api/voice.md). Prefixed with KAABIL_ so a key that happens to be set in
+      # your shell for something else is never picked up by accident. Empty = that provider is off. OpenAI is only ever last.
+      SARVAM_API_KEY: ${KAABIL_SARVAM_API_KEY:-}
+      OPENAI_API_KEY: ${KAABIL_OPENAI_API_KEY:-}
+      SPEECH_CUSTOM_URL: ${KAABIL_SPEECH_CUSTOM_URL:-}
+      SPEECH_CUSTOM_TOKEN: ${KAABIL_SPEECH_CUSTOM_TOKEN:-}
+      SPEECH_ORDER: ${KAABIL_SPEECH_ORDER:-sarvam,custom,openai}
     volumes:
       - secrets:/secrets:ro
     depends_on:

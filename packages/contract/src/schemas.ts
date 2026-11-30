@@ -192,12 +192,22 @@ export type PollResult = z.infer<typeof PollResultSchema>;
 
 export const RemindNowSchema = z.object({ groupId: z.string(), medicineId: z.string().optional() }).strict();
 
+/** The cloud speech providers the server can use, in the order it tries them. OpenAI is only ever the last resort. */
+export const SpeechProviderSchema = z.enum(['sarvam', 'custom', 'openai']);
+export type SpeechProviderName = z.infer<typeof SpeechProviderSchema>;
+
 export const VoiceStatusSchema = z
-  .object({ stt: z.enum(['ready', 'key not set']), tts: z.enum(['ready', 'key not set']) })
+  .object({
+    stt: z.enum(['ready', 'key not set']),
+    tts: z.enum(['ready', 'key not set']),
+    /** Names of the speech providers that are set up, in the order they are tried. Never a key. */
+    providers: z.array(SpeechProviderSchema).optional(),
+  })
   .strict();
 export type VoiceStatus = z.infer<typeof VoiceStatusSchema>;
 
-export const SttResultSchema = z.object({ text: z.string() }).strict();
+/** What the speech route returns: text only. The word rules decide what it means. */
+export const SttResultSchema = z.object({ text: z.string(), provider: SpeechProviderSchema }).strict();
 /** Speech out is only ever one of the fixed messages, so the server can never speak free text. */
 export const TtsRequestSchema = z
   .object({ key: MessageKeySchema, lang: LangSchema, vars: z.object({ address: z.string().max(40), name: z.string().max(80), strength: z.string().max(20) }).partial().strict() })

@@ -46,7 +46,7 @@ db (Postgres 16, not published)
 | `routes/device.ts` | The phone's routes: pairing, plan, doses, alerts, stream, poll, recordings |
 | `routes/poll.ts` | Long polling shared by both |
 | `routes/calls.ts`, `iceServers.ts` | Call setup messages passed to the other side with limits; the servers a call uses to connect (public STUN, optional relay) |
-| `routes/voice.ts` | `GET /api/voice/status` (cloud voice: not wired) |
+| `routes/voice.ts`, `speech/` | `GET /api/voice/status` and `POST /api/device/stt`: cloud speech to text through providers tried in order (Sarvam, a service of our own, OpenAI only last), text back, nothing stored. Cloud voice (text to speech) is not wired. See [voice.md](voice.md) |
 | `routes/dev.ts`, `routes/consoleHtml.ts` | The developer console and "remind now" (only when `KAABIL_DEV_CONSOLE=1`) |
 | `repo.ts` | Database reads and the conversion of rows to contract objects. Every query is scoped by group |
 | `alertsService.ts` | The one place an alert is created: consent rules and uniqueness per slot |
@@ -75,6 +75,7 @@ Set by environment variables. In `docker compose` the secrets are generated and 
 | `MISSED_AFTER_MS` | 1,320,000 (22 minutes) | How long after a slot with no dose the server raises a missed-dose alert (at least 1,000) |
 | `SWEEP_EVERY_MS` | 60,000 | How often the server checks (at least 1,000) |
 | `LOG_LEVEL` | `info` | pino level |
+| `SARVAM_API_KEY`, `OPENAI_API_KEY`, `SPEECH_CUSTOM_URL` with `SPEECH_CUSTOM_TOKEN` (a key may also be a `_FILE`) | none | Optional cloud speech to text. A provider with no key is skipped. `SPEECH_ORDER` (default `sarvam,custom,openai`; `openai` only last), `SPEECH_TIMEOUT_MS` (8,000), `SPEECH_MAX_CALLS_PER_DEVICE_PER_DAY` (200), `SPEECH_MAX_CALLS_PER_DAY` (2,000). Keys are secrets: never logged, never sent to a phone. See [voice.md](voice.md) |
 | `CF_TURN_KEY_ID` and `CF_TURN_API_TOKEN` (or `CF_TURN_API_TOKEN_FILE`) | none | Optional Cloudflare Realtime TURN key: calls then connect through a relay when a direct path is blocked. Both must be set; the token is a secret and is never logged or sent to a phone. See [calls.md](calls.md) |
 
 **Settings are checked when the server starts.** A wrong one stops it with a clear message instead of running in a broken state: `PORT` 1 to 65535, `SWEEP_EVERY_MS` and `MISSED_AFTER_MS` whole numbers of at least 1,000 (a `NaN` interval would fire every millisecond), `BASE_URL` and each `TRUSTED_ORIGINS` entry a full `http://` or `https://` address (without a scheme every sign-in would be refused), `KAABIL_TZ` a real time zone name.
@@ -133,6 +134,6 @@ pnpm seed                               # a fictional demo family and a pairing 
 | No TLS inside compose | A public copy sits behind HTTPS (the Cloudflare Worker for testing, a VM for the demo) |
 | No push notifications | The family sees alerts live only while the app is open |
 | No backups, no server-side deletion of a whole care group | Before any real person's data |
-| Voice cloud proxies are not built | See [voice.md](voice.md) |
+| Cloud text to speech is not built; cloud speech to text is a server route that no app calls yet, with no consent screen | See [voice.md](voice.md) |
 | Calls: only STUN unless a relay key is set, and the page must be open to ring | See [calls.md](calls.md) |
 | Better Auth exposes more endpoints under `/api/auth/` than the apps use (organization management, such as inviting or removing members) | They are protected by the library's own permission checks, which we have not tested separately. Treat the care-group routes as the supported way to manage a group |

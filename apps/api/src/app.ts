@@ -9,7 +9,7 @@ import { body, onError } from './http';
 import { careRoutes } from './routes/care';
 import { devRoutes } from './routes/dev';
 import { deviceRoutes } from './routes/device';
-import { voiceRoutes } from './routes/voice';
+import { createSpeech } from './routes/voice';
 import type { Deps } from './types';
 
 export const VERSION = '0.1.0';
@@ -59,7 +59,8 @@ export function createApp(d: Deps) {
   const clipLimit = bodyLimit({ maxSize: VOICE_MAX_BYTES, onError: tooBig });
   // Only a recording upload may be large.
   app.use('/api/care/*', (c, next) => (c.req.method === 'PUT' && /\/voice\/[^/]+$/.test(c.req.path) ? clipLimit(c, next) : jsonLimit(c, next)));
-  app.use('/api/device/*', jsonLimit);
+  // The phone's routes carry small JSON, except one short spoken answer for speech to text: as large as a recording, nothing more.
+  app.use('/api/device/*', (c, next) => (c.req.method === 'POST' && c.req.path === '/api/device/stt' ? clipLimit(c, next) : jsonLimit(c, next)));
   // Sign-in and sign-up bodies are tiny too. Without this, anyone could post megabytes at the password hasher.
   app.use('/api/auth/*', jsonLimit);
   app.use('/api/*', async (c, next) => {
@@ -73,7 +74,10 @@ export function createApp(d: Deps) {
   app.on(['GET', 'POST'], '/api/auth/*', (c) => d.auth.handler(c.req.raw));
   app.route('/api/care', careRoutes(d));
   app.route('/api/device', deviceRoutes(d));
-  app.route('/api/voice', voiceRoutes());
+  const speech = createSpeech(d);
+  // After the device routes, so their middleware has already checked the phone's token.
+  app.route('/api/device', speech.stt);
+  app.route('/api/voice', speech.status);
   if (d.config.devConsole) app.route('/', devRoutes(d));
 
   app.notFound((c) => c.json(body('not_found', 'Not found'), 404));
