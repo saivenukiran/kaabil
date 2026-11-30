@@ -31,7 +31,20 @@ export function Mascot({ size = 180, listening = false }: { size?: number; liste
     <div className={`mascot ${listening ? 'listening' : ''}`} style={{ width: size, height: size }} aria-hidden="true">
       <span className="ring" />
       <span className="ring r1" />
-      <img src="/img/mascot.webp" alt="" width={size} height={size} />
+      {/* Kaabil's eyes (canvas Mascot): brows in the text colour, so they show on light and dark screens. */}
+      <svg className="eyes" viewBox="0 0 280 170" width={size * 0.86}>
+        <path className="brows" d="M38 35 Q63 13 90 27 M190 27 Q217 13 242 35" />
+        <g className="lids">
+          <ellipse className="white" cx="76" cy="104" rx="52" ry="55" />
+          <ellipse className="white" cx="204" cy="104" rx="52" ry="55" />
+          <g className="pupils">
+            <circle cx="86" cy="110" r="32" />
+            <circle cx="194" cy="110" r="32" />
+            <circle className="glint" cx="76" cy="99" r="10" />
+            <circle className="glint" cx="184" cy="99" r="10" />
+          </g>
+        </g>
+      </svg>
     </div>
   );
 }

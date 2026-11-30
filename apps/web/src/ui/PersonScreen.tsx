@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { atTimeOfDay, dismiss112, fmtTime, getLanguage, hear, press, slotId, sos, ui } from '@kaabil/core';
 import { update, useAppState } from '../store';
 import { personTheme, telHref, useExtras } from '../extras';
@@ -29,6 +29,19 @@ export function PersonScreen() {
   const medicine = state.medicines.find((m) => m.id === session?.medicineId);
   const lastHeard = [...state.transcripts].reverse().find((t) => t.who === 'person');
   const lastSaid = state.outbox.at(-1);
+  // The conversation so far (canvas M25): earlier turns scroll above Kaabil's latest line, which always shows.
+  const lastApp = state.transcripts.map((t) => t.who).lastIndexOf('app');
+  const earlier = state.transcripts.slice(0, Math.max(lastApp, 0)).slice(-12);
+  const heardNow = lastHeard && state.transcripts.lastIndexOf(lastHeard) > lastApp ? lastHeard : undefined;
+  const convo = useRef<HTMLDivElement>(null);
+  // A button answer is logged as "[button] yes": show it in the person's own words, as the button said it.
+  const buttonWord = (text: string) => {
+    const v = /^\[button\] (.*)$/.exec(text)?.[1];
+    return v === undefined ? text : v === 'yes' ? words.yes : v === 'no' ? words.no : v;
+  };
+  useEffect(() => {
+    if (convo.current) convo.current.scrollTop = convo.current.scrollHeight;
+  }, [state.transcripts.length]);
   const waiting = !!session && (session.phase === 'asked' || session.phase === 'confirming');
   const confirming = session?.phase === 'confirming';
   const logged = session?.phase === 'logged';
@@ -141,8 +154,16 @@ export function PersonScreen() {
 
       <div className={`say-card ${needs.has('hearing') ? 'caption' : ''}`} aria-live="polite">
         <p className="eyebrow">{needs.has('hearing') ? 'Kaabil says · words stay until you answer' : 'Kaabil said'}</p>
+        {earlier.length > 0 && (
+          // Scrolls without a scrollbar; it opens at the newest line. Earlier turns are muted.
+          <div className="convo" ref={convo} role="log" aria-label="Earlier in the conversation" tabIndex={0}>
+            {earlier.map((t, i) => (
+              <p key={i} className={t.who === 'person' ? 'me' : ''} lang={state.lang}>{buttonWord(t.text)}</p>
+            ))}
+          </div>
+        )}
         <p className="said" lang={state.lang}>{lastSaid?.text ?? ui(state.lang, 'startHint')}</p>
-        {lastHeard && <p className="heard muted">“{lastHeard.text}”</p>}
+        {heardNow && <p className="heard muted">“{heardNow.text}”</p>}
       </div>
 
       {waiting && !needs.has('speaking') && (

@@ -576,7 +576,8 @@ class M06 extends StatelessWidget {
                 border: Border.all(color: K.white, width: 5),
                 boxShadow: [BoxShadow(color: K.ring.withValues(alpha: .25), spreadRadius: 12)],
               ),
-              child: const Mascot(size: 200),
+              // The brows follow the text colour; on this light disc they need ink, not the dark screen's light text.
+              child: DefaultTextStyle.merge(style: const TextStyle(color: K.ink), child: const Mascot(size: 200)),
             ),
           ),
           gap(26),
