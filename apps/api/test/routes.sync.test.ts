@@ -36,7 +36,7 @@ describe('the API documentation matches the server', () => {
 
   it('answers 401 without credentials on every endpoint documented as protected', async () => {
     for (const r of ROUTES) {
-      if (r.auth !== 'session' && r.auth !== 'device' && r.auth !== 'dev') continue;
+      if (r.auth === 'none') continue;
       const path = r.path.replace(/:([a-z]+)/g, 'x');
       const res = await t.app.request(path, { method: r.method, headers: { origin: 'http://localhost:8080', 'content-type': 'application/json' }, body: r.method === 'GET' || r.method === 'DELETE' ? undefined : '{}' });
       expect(res.status, `${r.method} ${r.path}`).toBe(401);

@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import {
+  AgentCallResultSchema,
   AlertListSchema,
   AlertResultSchema,
   AlertSchema,
@@ -207,6 +208,9 @@ export function createClient(options: ClientOptions = {}) {
       /** Calls: send a signalling message to the person's phone, and ask which servers to use to connect. */
       sendCallSignal: (id: string, signal: CallSignal) => family('POST', `${g(id)}/call`, Ok, signal),
       iceServers: (id: string) => family('GET', `${g(id)}/ice`, IceServersSchema) as Promise<z.infer<typeof IceServersSchema>>,
+      /** The Sarvam voice agent phones the person now about one dose. The number is passed on, not stored. */
+      agentCall: (id: string, medicineId: string, time: string, phoneNumber: string) =>
+        family('POST', `${g(id)}/agent-call`, AgentCallResultSchema, { medicineId, time, phoneNumber }) as Promise<z.infer<typeof AgentCallResultSchema>>,
       clipAudio: (id: string, textHash: string) => binary('GET', `${g(id)}/voice/${encodeURIComponent(textHash)}/audio`, {}).then((r) => r.blob()),
     },
 

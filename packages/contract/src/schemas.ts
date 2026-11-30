@@ -218,6 +218,34 @@ export const MessageInputSchema = z.object({ text: z.string().trim().min(1).max(
 export type MessageInput = z.infer<typeof MessageInputSchema>;
 export const MessageListSchema = z.object({ messages: z.array(MessageSchema) }).strict();
 
+/**
+ * The Sarvam voice agent. The family asks it to phone the person now about one dose; the number is passed on to Sarvam and not kept.
+ * Its tools send short notes the family reads in the conversation (at most 280 characters, so the label still fits a message).
+ */
+export const AgentCallInputSchema = z
+  .object({ medicineId: z.string().min(1), time: TimeOfDaySchema, phoneNumber: z.string().regex(/^\+[1-9]\d{7,14}$/, 'a phone number with its country code, such as +91…') })
+  .strict();
+export const AgentCallResultSchema = z.object({ attemptId: z.string() }).strict();
+const AgentNote = z.string().trim().min(1).max(280);
+export const AgentCheckinSchema = z.object({ note: AgentNote }).strict();
+export const AgentNotifySchema = z.object({ reason: z.enum(['emergency', 'missed_dose', 'unwell', 'scam_alert']), note: AgentNote.optional() }).strict();
+export const AgentMessageSchema = MessageInputSchema;
+export const AgentTodaySchema = z
+  .object({
+    thisDoseTaken: z.boolean(),
+    medicines: z.array(z.object({ name: z.string(), strength: z.string(), times: z.array(z.string()), takenAt: z.array(z.string()) }).strict()),
+    reminders: z.array(z.object({ title: z.string(), times: z.array(z.string()), note: z.string() }).strict()),
+  })
+  .strict();
+export const AgentFamilyMessagesSchema = z.object({ messages: z.array(z.object({ by: z.string(), text: z.string() }).strict()) }).strict();
+export const AgentToolResultSchema = z
+  .object({
+    status: z.enum(['recorded', 'already_recorded', 'snoozed', 'not_snoozed', 'logged', 'family_notified', 'not_sent', 'message_sent']),
+    nextInMinutes: z.number().optional(),
+    reason: z.string().optional(),
+  })
+  .strict();
+
 /** Everyday reminders: a walk, water, a meal, an appointment, a bill. No confirm step and no alert. `date` is null for every day. */
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export const ReminderKindSchema = z.enum(REMINDER_KINDS);

@@ -25,6 +25,40 @@ export interface Config {
   turn?: { keyId: string; apiToken: string };
   /** Cloud speech to text: which providers, in which order, with what limits. Optional: tests leave it out. */
   speech?: SpeechConfig;
+  /** The Sarvam voice agent that phones the person. Off unless SARVAM_AGENT_TOOL_TOKEN is set. */
+  agent?: AgentConfig;
+}
+
+/**
+ * The Sarvam voice agent. `toolToken` lets the agent's tools in (and signs call references); the rest is only needed to place calls.
+ * Without the calling settings the tools still answer, but "call now" says it is not set up.
+ */
+export interface AgentConfig {
+  toolToken: string;
+  apiKey?: string;
+  orgId?: string;
+  workspaceId?: string;
+  appId: string;
+  appVersion: number;
+  connectionId?: string;
+  agentNumber?: string;
+}
+
+export function readAgent(env: Env, read?: (p: string) => string): AgentConfig | undefined {
+  const toolToken = readSecret(env, 'SARVAM_AGENT_TOOL_TOKEN', read);
+  if (!toolToken) return undefined;
+  if (toolToken.length < 32) throw new Error('SARVAM_AGENT_TOOL_TOKEN must be at least 32 characters (make one with: openssl rand -base64 32)');
+  const opt = (name: string) => env[name]?.trim() || undefined;
+  return {
+    toolToken,
+    apiKey: readSecret(env, 'SARVAM_AGENT_API_KEY', read),
+    orgId: opt('SARVAM_AGENT_ORG_ID'),
+    workspaceId: opt('SARVAM_AGENT_WORKSPACE_ID'),
+    appId: opt('SARVAM_AGENT_APP_ID') ?? 'Conversatio-dc9bfa32-323c',
+    appVersion: readNumber(env, 'SARVAM_AGENT_APP_VERSION', 3, 1, 100_000),
+    connectionId: opt('SARVAM_AGENT_CONNECTION_ID'),
+    agentNumber: opt('SARVAM_AGENT_PHONE_NUMBER'),
+  };
 }
 
 /** The speech providers the server knows. A provider with no key (or address) is skipped. */
@@ -149,6 +183,7 @@ export function loadConfig(env: Env = process.env, read?: (p: string) => string)
     env.DATABASE_URL ??
     `postgres://${env.DB_USER ?? 'kaabil'}:${encodeURIComponent(need(dbPassword, 'DB_PASSWORD'))}@${env.DB_HOST ?? 'db'}:${env.DB_PORT ?? '5432'}/${env.DB_NAME ?? 'kaabil'}`;
   const turnToken = readSecret(env, 'CF_TURN_API_TOKEN', read);
+  const agent = readAgent(env, read);
   const turn = env.CF_TURN_KEY_ID && turnToken ? { keyId: env.CF_TURN_KEY_ID, apiToken: turnToken } : undefined;
   return {
     port: readNumber(env, 'PORT', 3000, 1, 65535),
@@ -172,6 +207,7 @@ export function loadConfig(env: Env = process.env, read?: (p: string) => string)
     logLevel: env.LOG_LEVEL ?? 'info',
     ...(turn ? { turn } : {}),
     speech: readSpeech(env, read),
+    ...(agent ? { agent } : {}),
   };
 }
 

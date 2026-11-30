@@ -22,12 +22,14 @@ const AREAS = [
   ['live', 'Live events: streams and long polling'],
   ['voice', 'Voice: custom voice recordings, and cloud voice status'],
   ['calls', 'Calls'],
+  ['agent', 'Voice agent: Sarvam phones the person, and its tools'],
   ['dev', 'Developer console (only when KAABIL_DEV_CONSOLE=1)'],
 ];
 const WHO = {
   none: 'anyone',
   session: 'a signed-in family member (session cookie)',
   device: "the person's paired phone (`Authorization: Bearer <device token>`)",
+  agent: 'the Sarvam voice agent (`Authorization: Bearer <SARVAM_AGENT_TOOL_TOKEN>`), during a call Kaabil placed',
   dev: 'a signed-in family member, and only when the developer console is on',
 };
 const PLACEHOLDER = { id: '$GROUP_ID', mid: '$MEDICINE_ID', did: '$DEVICE_ID', aid: '$ALERT_ID', hash: '$TEXT_HASH' };
@@ -100,6 +102,7 @@ function curl(r) {
   if (r.auth === 'session' || r.auth === 'dev') parts.push('-b cookies.txt');
   if ((r.auth === 'session' || r.auth === 'dev') && r.method !== 'GET') parts.push('-H "Origin: $BASE"');
   if (r.auth === 'device') parts.push('-H "Authorization: Bearer $DEVICE_TOKEN"');
+  if (r.auth === 'agent') parts.push('-H "Authorization: Bearer $AGENT_TOOL_TOKEN"');
   for (const [k, v] of Object.entries(r.headers ?? {})) parts.push(`-H "${k}: ${v}"`);
   if (r.request && 'schema' in r.request) parts.push('-H "Content-Type: application/json"', `-d '${JSON.stringify(r.request.example)}'`);
   if (r.request && 'raw' in r.request) parts.push('--data-binary @clip.wav');
@@ -168,6 +171,7 @@ for (const r of ROUTES) {
   const op = { tags: [r.area], summary: r.summary, description: r.description, operationId: operationId(r), parameters, responses: {} };
   if (r.auth === 'session' || r.auth === 'dev') op.security = [{ session: [] }];
   if (r.auth === 'device') op.security = [{ device: [] }];
+  if (r.auth === 'agent') op.security = [{ agent: [] }];
   if (r.request) {
     op.requestBody = { required: true, content: 'schema' in r.request ? { 'application/json': { schema: toJson(r.request.schema), example: r.request.example } } : { [r.request.contentType.split(' ')[0]]: { schema: { type: 'string', format: 'binary' } } } };
   }
@@ -186,6 +190,7 @@ const openapi = {
     securitySchemes: {
       session: { type: 'apiKey', in: 'cookie', name: 'better-auth.session_token', description: 'The session cookie Better Auth sets on sign-in (the name gets a __Secure- prefix over HTTPS). Data-changing requests must also come from an allowed Origin.' },
       device: { type: 'http', scheme: 'bearer', description: "The device token the person's phone receives when it pairs." },
+      agent: { type: 'http', scheme: 'bearer', description: 'SARVAM_AGENT_TOOL_TOKEN, kept in Sarvam\'s secret store for the voice agent\'s tools.' },
     },
   },
 };
