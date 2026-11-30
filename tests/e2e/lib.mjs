@@ -119,9 +119,12 @@ export const fillCredentials = (withName = false) => [
   setField('input[type="password"]', stored('pw')),
 ];
 const SUBMIT = `${SECTION.account} form button[type="submit"]`;
+/** Gives the person a name the way the family does in setup, then leaves setup. Since #40 a care group is not made without a name. */
+export const namePerson = () => [go('/#setup'), ...tap(ONBOARD_NEXT, true), must(fill('.onboard label:nth-of-type(1) input', 'Savitri')), must(click('button.link-button')), must(see(SECTION.person))];
 /** Opens Account and sync, creates the account and waits until the page says who is signed in. */
 export const signUp = () => [
   ...newAccount(),
+  ...namePerson(),
   go('/#account'),
   must(click('role=radio[name="Create account"]')),
   ...fillCredentials(true),
@@ -135,7 +138,8 @@ export const pairThisBrowser = () => [
   must(see(`${SECTION.account} [aria-live="polite"] p.title`, { timeout_ms: 15000 })),
   remember('code', "document.querySelector('section[aria-label=\"Account and sync\"] [aria-live=\"polite\"] p.title').textContent.replace(/\\D/g, '').slice(0, 8)"),
   setField('input[autocomplete="one-time-code"]', stored('code')),
-  must(click(`${SECTION.account} form button[type="submit"]`)),
+  // Since #41 the page has more forms (invite, password, delete): press the pairing form's button, not the first one.
+  must(click(`${SECTION.account} form:has(input[autocomplete="one-time-code"]) button[type="submit"]`)),
   must(see(`${SECTION.person}`, { timeout_ms: 20000 })),
 ];
 

@@ -13,13 +13,16 @@ const DOES: { title: string; text: string }[] = [
   { title: 'A family that can follow along', text: 'Owners, members and viewers each see and change only what they should.' },
 ];
 
-/** The first page a new visitor sees. "Try Kaabil" goes to the same setup the app always had. */
-export function Landing({ onTry }: { onTry: () => void }) {
+/** The first page. "Try Kaabil" goes to the same setup the app always had; for someone who has set up, "Open Kaabil" continues where they left off. */
+export function Landing({ returning, onTry, onOpen }: { returning: boolean; onTry: () => void; onOpen: () => void }) {
+  const go = returning ? onOpen : onTry;
+  const label = returning ? 'Open Kaabil' : 'Try Kaabil';
+  const sub = returning ? 'Continue where you left off' : 'Set up in about 5 minutes';
   return (
     <div className="landing">
       <header className="landing-top">
         <span className="brand">kaabil</span>
-        <button type="button" className="pill-btn active" onClick={onTry}>Try Kaabil</button>
+        <button type="button" className="pill-btn active" onClick={go}>{label}</button>
       </header>
 
       <main>
@@ -31,7 +34,8 @@ export function Landing({ onTry }: { onTry: () => void }) {
             <p className="landing-lead">Kaabil reminds your parent about their medicine, asks how they are, and tells the family when something is wrong. They only have to talk to it.</p>
             <p className="landing-te" lang="te">మాట్లాడితే చాలు. మందు సమయం గుర్తు చేస్తుంది, కుటుంబానికి తెలియజేస్తుంది.</p>
             <div className="landing-cta">
-              <Btn label="Try Kaabil" sub="Set up in about 5 minutes" tone="ink" onClick={onTry} />
+              <Btn label={label} sub={sub} tone="ink" onClick={go} />
+              {returning && <button type="button" className="landing-link" onClick={onTry}>Start setup again</button>}
               <a className="landing-link" href="#how">See how it works</a>
             </div>
           </div>
@@ -73,7 +77,7 @@ export function Landing({ onTry }: { onTry: () => void }) {
         </section>
 
         <section className="landing-end">
-          <Btn label="Try Kaabil" sub="Set up in about 5 minutes" tone="ink" onClick={onTry} />
+          <Btn label={label} sub={sub} tone="ink" onClick={go} />
         </section>
       </main>
     </div>
