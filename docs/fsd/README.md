@@ -42,8 +42,9 @@ A requirement marked **P, built** was checked against the code when this documen
 | 10 | [Privacy, consent and data](10-privacy-consent-data.md) | PRIV | 9 |
 | 11 | [Security between the UI and the backend](11-security-ui-to-backend.md) | SEC | 16 |
 | 12 | [Non-functional requirements](12-non-functional.md) | NFR | tables |
+| 13 | [Everyday reminders and the person's home](13-everyday-reminders.md) | EVD | 6 |
 
-107 functional requirements and about 350 acceptance criteria, plus the non-functional tables.
+113 functional requirements and about 376 acceptance criteria, plus the non-functional tables.
 
 ## How a requirement is written
 

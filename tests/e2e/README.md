@@ -23,6 +23,7 @@ TestSutra is found as `testsutra` on the PATH, or through `KAABIL_TESTSUTRA=<pat
 | setup | `suite-setup.mjs` | the four steps, the medicine line reader (what it accepts, what it refuses), markup and very long input | no |
 | person | `suite-person.mjs` | her screen: SOS and the emergency card, the dose conversation by buttons and typing, "uncertainty is never Yes", the screens each need makes, themes | no |
 | family | `suite-family.mjs` | the dashboard, empty states, adding and removing medicines, alerts, the week grid, and Settings | no |
+| everyday | `suite-everyday.mjs` | everyday reminders: the family adds and removes them, the person answers Done or Not today, My day, How I feel today, the phone tiles (two scripts are `@mobile`) | no |
 | account | `suite-account.mjs` | sign-up and sign-in errors, the care group, pairing, a paired phone, live doses and alerts, edits kept on the server | yes |
 | api | `suite-api.mjs` | every error shape, who may call what, body limits, medicine limits | some |
 | misc | `suite-misc.mjs` | the test panel, the roadmap, the voice check | no |

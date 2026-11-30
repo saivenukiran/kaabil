@@ -12,7 +12,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { advance, initialState, type AppState, type LangCode, type ParsedMedicine } from '@kaabil/core';
-import { ApiError, applyPlan, createClient, newSent, planToState, remindNow, unsent, type AlertDto, type DoseDto, type GroupDto, type Me, type MessageDto, type StreamStatus, type UpdateGroup } from '@kaabil/contract';
+import { ApiError, applyPlan, createClient, newSent, planToState, remindNow, unsent, type AlertDto, type DoseDto, type GroupDto, type Me, type MessageDto, type ReminderDto, type ReminderInput, type ReminderMarkDto, type ReminderMarkInput, type StreamStatus, type UpdateGroup } from '@kaabil/contract';
 import { getState, subscribe, update } from './store';
 
 const TOKEN_KEY = 'kaabil.web.device.v1';
@@ -26,6 +26,9 @@ export interface Cloud {
   alerts: AlertDto[];
   /** The conversation between the family and the person, oldest first (server side; the demo keeps its own, see messages.ts). */
   messages: MessageDto[];
+  /** The everyday reminders (a walk, water, an appointment) and the person's answers of the last three days (server side; the demo keeps its own, see reminders.ts). */
+  reminders: ReminderDto[];
+  reminderMarks: ReminderMarkDto[];
   live: StreamStatus | 'off';
   /** This browser is the person's phone for this group. */
   paired: string | null;
@@ -35,7 +38,7 @@ export interface Cloud {
   error: string;
 }
 
-let cloud: Cloud = { me: null, group: null, doses: [], alerts: [], messages: [], live: 'off', paired: null, phoneLive: 'off', waiting: 0, error: '' };
+let cloud: Cloud = { me: null, group: null, doses: [], alerts: [], messages: [], reminders: [], reminderMarks: [], live: 'off', paired: null, phoneLive: 'off', waiting: 0, error: '' };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Cloud>) => {
   cloud = { ...cloud, ...patch };
@@ -86,7 +89,7 @@ export async function refreshMe(): Promise<void> {
     if (id) await openGroup(id);
   } catch (e) {
     // 401 just means "not signed in"; anything else is worth showing.
-    set({ me: null, group: null, doses: [], alerts: [], messages: [], live: 'off', ...(e instanceof ApiError && e.status === 401 ? {} : { error: errorText(e) }) });
+    set({ me: null, group: null, doses: [], alerts: [], messages: [], reminders: [], reminderMarks: [], live: 'off', ...(e instanceof ApiError && e.status === 401 ? {} : { error: errorText(e) }) });
   }
 }
 
@@ -96,14 +99,14 @@ export const signOut = () => attempt(async () => {
   await client.auth.signOut();
   stopFamily?.();
   stopFamily = null;
-  set({ me: null, group: null, doses: [], alerts: [], messages: [], live: 'off' });
+  set({ me: null, group: null, doses: [], alerts: [], messages: [], reminders: [], reminderMarks: [], live: 'off' });
 });
 
 export async function openGroup(id: string): Promise<void> {
   stopFamily?.();
-  const [group, d, a, m] = await Promise.all([client.family.group(id), client.family.doses(id), client.family.alerts(id), client.family.messages(id)]);
+  const [group, d, a, m, rem] = await Promise.all([client.family.group(id), client.family.doses(id), client.family.alerts(id), client.family.messages(id), client.family.reminders(id).catch(noReminders)]);
   store.put(GROUP_KEY, id);
-  set({ group, doses: d.doses, alerts: a.alerts, messages: m.messages });
+  set({ group, doses: d.doses, alerts: a.alerts, messages: m.messages, reminders: rem.reminders, reminderMarks: rem.marks });
   stopFamily = client.family.events(id, {
     onStatus: (live) => set({ live }),
     onEvent: (e) => {
@@ -111,6 +114,7 @@ export async function openGroup(id: string): Promise<void> {
       if (e.type === 'alert') set({ alerts: [e.alert, ...cloud.alerts.filter((x) => x.id !== e.alert.id)] });
       if (e.type === 'plan' || e.type === 'device') void client.family.group(id).then((group) => set({ group }));
       if (e.type === 'message') set({ messages: mergeMessage(cloud.messages, e.message) });
+      if (e.type === 'reminder') void fetchReminders(() => client.family.reminders(id));
     },
   });
 }
@@ -125,6 +129,19 @@ export const createGroupFromLocal = () => attempt(async () => {
   store.put(GROUP_KEY, g.id); // refreshMe opens this one
   await refreshMe();
 });
+
+/** A server that does not know reminders yet (an older deployment) simply has none. */
+const noReminders = () => ({ reminders: [] as ReminderDto[], marks: [] as ReminderMarkDto[] });
+
+/**
+ * A list fetched from the server is applied only if nothing newer happened while it was on its way (an answer saved, another fetch).
+ * Without this, an older response that arrives late would overwrite a fresh answer, and a card the person just closed would come back.
+ */
+let reminderSeq = 0;
+const fetchReminders = (get: () => Promise<{ reminders: ReminderDto[]; marks: ReminderMarkDto[] }>): Promise<void> => {
+  const mine = ++reminderSeq;
+  return get().then((r) => { if (mine === reminderSeq) set({ reminders: r.reminders, reminderMarks: r.marks }); }, () => {});
+};
 
 const gid = () => cloud.group?.id;
 const reloadGroup = async () => { const id = gid(); if (id) set({ group: await client.family.group(id) }); };
@@ -167,6 +184,27 @@ export const markMessagesRead = (side: 'family' | 'person') => attempt(async () 
     await client.device.markMessagesRead();
   }
   set({ messages: cloud.messages.map((m) => (m.from !== side ? { ...m, read: true } : m)) });
+});
+
+/** The family adds an everyday reminder; the phone is told and picks it up. */
+export const addReminder = (v: ReminderInput) => attempt(async () => {
+  const id = gid();
+  if (!id) return;
+  await client.family.addReminder(id, v);
+  await fetchReminders(() => client.family.reminders(id));
+});
+export const removeReminder = (rid: string) => attempt(async () => {
+  const id = gid();
+  if (!id) return;
+  await client.family.removeReminder(id, rid);
+  reminderSeq++;
+  set({ reminders: cloud.reminders.filter((x) => x.id !== rid), reminderMarks: cloud.reminderMarks.filter((x) => x.reminderId !== rid) });
+});
+/** The person answers a reminder on their paired phone: Done, or Not today. The family sees it live. */
+export const markReminder = (rid: string, v: ReminderMarkInput) => attempt(async () => {
+  const m = await client.device.markReminder(rid, v);
+  reminderSeq++;
+  set({ reminderMarks: [...cloud.reminderMarks.filter((x) => !(x.reminderId === m.reminderId && x.day === m.day && x.time === m.time)), m] });
 });
 
 export const removeMedicine = (mid: string) => attempt(async () => { const id = gid(); if (id) { await client.family.removeMedicine(id, mid); await reloadGroup(); } });
@@ -236,7 +274,7 @@ export function unpairPhone(): void {
   store.put(TOKEN_KEY, null);
   client.device.setToken(undefined);
   stopPhoneLink();
-  set({ paired: null, phoneLive: 'off', waiting: 0, messages: [] });
+  set({ paired: null, phoneLive: 'off', waiting: 0, messages: [], reminders: [], reminderMarks: [] });
 }
 
 function stopPhoneLink() {
@@ -259,6 +297,7 @@ async function connectPhone(fresh: boolean): Promise<void> {
     update((s) => (fresh ? planToState(plan, Date.now()) : applyPlan({ ...s, clockMs: Math.max(s.clockMs, Date.now()) }, plan)));
     set({ paired: plan.groupId });
     void client.device.messages().then((m) => set({ messages: m.messages })).catch(() => {});
+    void fetchReminders(() => client.device.reminders());
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) unpairPhone();
     set({ error: e instanceof ApiError && e.status === 401 ? 'This phone was removed by the family. Pair again with a new code.' : errorText(e) });
@@ -269,6 +308,7 @@ async function connectPhone(fresh: boolean): Promise<void> {
     onEvent: (e) => {
       if (e.type === 'message') set({ messages: mergeMessage(cloud.messages, e.message) });
       if (e.type === 'plan') void client.device.plan().then((p) => update((s) => applyPlan(s, p)));
+      if (e.type === 'reminder') void fetchReminders(() => client.device.reminders());
       if (e.type === 'remind') {
         const r = remindNow(getState(), e.medicineId);
         if (r) update(() => advance(r.state, 0));

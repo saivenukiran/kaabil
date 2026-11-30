@@ -38,12 +38,14 @@ import { FAMILY, SETTINGS } from './suite-family.mjs';
 import { ACCOUNT } from './suite-account.mjs';
 import { API } from './suite-api.mjs';
 import { MISC, RESILIENCE } from './suite-misc.mjs';
+import { EVERYDAY } from './suite-everyday.mjs';
 
 const SUITES = {
   shell: SHELL,
   setup: SETUP,
   person: PERSON,
   family: FAMILY,
+  everyday: EVERYDAY,
   settings: SETTINGS,
   account: ACCOUNT,
   api: API,

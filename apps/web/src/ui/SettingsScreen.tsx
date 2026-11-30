@@ -1,4 +1,5 @@
 import { deleteAllData, LANGUAGES, setConsent, setLang, type LangCode } from '@kaabil/core';
+import { clearLocalReminders } from '../reminders';
 import { SettingsMenu } from './SubNav';
 import { update, useAppState } from '../store';
 import { type Contact, NEED_TEXT, NEEDS, resetExtras, type Theme, toggleNeed, updateExtras, useExtras } from '../extras';
@@ -126,6 +127,7 @@ export function SettingsScreen({ part = '', openFamily, openVoice, openSetup }: 
             <Btn tone="outline-danger" label="Delete all data" sub="In this browser · cannot be undone" onClick={() => {
               if (window.confirm('Delete all prototype data in this browser? This does not delete server data.')) {
                 update(deleteAllData);
+                clearLocalReminders();
                 resetExtras();
               }
             }} />
