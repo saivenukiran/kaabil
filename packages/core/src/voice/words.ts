@@ -69,6 +69,8 @@ export function interpret(text: string, languages: readonly LanguageDef[] = LANG
 
   if (negated && yes) return 'mixed';
   if (negated) return later ? 'notyet' : 'no';
+  // "Yes, later" and "I took it later" are not a dose taken now. Uncertain is never a Yes: ask again.
+  if ((yes || claim) && later) return 'mixed';
   if (claim) return 'claim';
   if (yes) return 'yes';
   if (later) return 'notyet';

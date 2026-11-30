@@ -20,6 +20,14 @@ export const unauthorized = (m = 'Sign in first') => new HttpError(401, 'unautho
 
 export const body = (code: string, message: string): ErrorBody => ({ error: { code, message } });
 
+/** Does any text in this value (or any key) contain a NUL character? Postgres cannot store one, so it used to be a 500. */
+export function hasNul(v: unknown): boolean {
+  if (typeof v === 'string') return v.includes('\u0000');
+  if (Array.isArray(v)) return v.some(hasNul);
+  if (v !== null && typeof v === 'object') return Object.entries(v).some(([k, x]) => k.includes('\u0000') || hasNul(x));
+  return false;
+}
+
 /** Parse a JSON request body against a schema. Unknown fields and wrong types become a 400. */
 export async function parseBody<S extends z.ZodType>(c: Context, schema: S): Promise<z.infer<S>> {
   let raw: unknown;
@@ -28,6 +36,7 @@ export async function parseBody<S extends z.ZodType>(c: Context, schema: S): Pro
   } catch {
     throw new HttpError(400, 'invalid_json', 'The request body is not valid JSON');
   }
+  if (hasNul(raw)) throw new HttpError(400, 'invalid_body', 'Text cannot contain a NUL character');
   const r = schema.safeParse(raw);
   if (!r.success) throw new HttpError(400, 'invalid_body', summarise(r.error));
   return r.data;

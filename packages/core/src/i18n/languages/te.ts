@@ -26,14 +26,16 @@ export const te = defineLanguage({
   stateWords: { listening: 'వింటున్నాను', thinking: 'ఆలోచిస్తున్నాను', done: 'అయింది', ready: 'సిద్ధంగా ఉన్నాను' },
   buttonWords: { yes: 'అవును', no: 'వద్దు', start: 'ప్రారంభించు' },
   words: {
-    yes: ['అవును', 'ఔను', 'అవునండి', 'సరే', 'సరేనండి', 'అలాగే'],
+    // 'యెస్' and 'యస్' are how a Telugu recogniser writes the English "yes". 'ఎస్' is not listed: said letter by letter it is "SOS".
+    yes: ['అవును', 'ఔను', 'అవునండి', 'సరే', 'సరేనండి', 'అలాగే', 'యెస్', 'యస్'],
     no: ['కాదు', 'కాదండి', 'వద్దు', 'వద్దండి', 'నో'],
     // Telugu attaches negation to the verb (వేసుకోలేదు = "did not take"), so match word endings.
     noSuffix: ['లేదు', 'లేను', 'లేవు', 'లేరు', 'లేదండి'],
     claim: ['వేసుకున్నాను', 'వేసుకున్నా', 'వేసుకొన్నాను', 'వేసుకొన్నా', 'తీసుకున్నాను', 'తీసుకున్నా', 'తీసుకొన్నాను', 'తీసుకొన్నా', 'వేసుకున్నానండి', 'తీసుకున్నానండి'],
-    later: ['ఇంకా', 'తర్వాత', 'తరువాత'],
-    stop: ['ఆపు', 'ఆపండి'],
-    help: ['సహాయం'],
+    // The English words "later", "stop" and "help" as a Telugu recogniser writes them (seen in the founder's recordings of 2026-11-30).
+    later: ['ఇంకా', 'తర్వాత', 'తరువాత', 'లేటర్'],
+    stop: ['ఆపు', 'ఆపండి', 'స్టాప్'],
+    help: ['సహాయం', 'హెల్ప్'],
     repeat: ['మళ్ళీ చెప్పు', 'మళ్లీ చెప్పు', 'మళ్ళీ చెప్పండి', 'మళ్లీ చెప్పండి'],
     // Substring match on purpose: Telugu words carry suffixes (పడిపోయాను, పడిపోయారు).
     emergency: ['ఛాతీ నొప్పి', 'ఛాతీలో నొప్పి', 'ఛాతి నొప్పి', 'ఛాతిలో నొప్పి', 'చాతీ నొప్పి', 'చాతీలో నొప్పి', 'చాతి నొప్పి', 'చాతిలో నొప్పి', 'పడిపోయ'],

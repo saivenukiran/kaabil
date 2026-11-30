@@ -164,3 +164,27 @@ describe('no form of address set (PR #33 NEW-01)', () => {
     expect(render('te', 'remind', { address: 'అమ్మ', name: 'Metformin', strength: '500' }).startsWith('అమ్మ, Metformin')).toBe(true);
   });
 });
+
+describe('English words as a Telugu recogniser writes them (the founder\'s recordings of 2026-11-30)', () => {
+  it.each([
+    ['స్టాప్', 'stop'],
+    ['హెల్ప్', 'help'],
+    ['లేటర్', 'notyet'],
+    ['యెస్', 'yes'],
+    ['యస్', 'yes'],
+    ['నో', 'no'],
+  ])('%s is %s', (written, intent) => {
+    expect(interpret(written)).toBe(intent);
+  });
+
+  it('does not turn "SOS" said letter by letter into a Yes', () => {
+    expect(interpret('ఎస్ ఓ ఎస్')).not.toBe('yes');
+    expect(interpret('ఎస్')).toBe('unclear');
+  });
+
+  it('keeps the safe direction: these spellings never make a No or a Not yet a Yes', () => {
+    expect(interpret('నో యెస్')).toBe('mixed');
+    expect(interpret('లేటర్ స్టాప్')).toBe('stop');
+    expect(interpret('యస్ లేటర్')).toBe('mixed');
+  });
+});

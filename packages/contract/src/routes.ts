@@ -155,14 +155,14 @@ export const ROUTES: RouteDoc[] = [
     description: 'Idempotent: one record per slot. The first call answers 201 and tells the family live; a retry answers 200 with the same record and changes nothing. The medicine must be on the phone\'s plan and the slot must belong to it.',
     request: { schema: DoseInputSchema, example: { slotId: 'MEDICINE_ID|2026-11-28|08:00', medicineId: 'MEDICINE_ID', atMs: 1795800000000, via: 'voice' } },
     response: { schema: DoseSchema }, status: 201,
-    errors: [E.badToken, { status: 400, when: 'The medicine is not on this phone\'s plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), the time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid' }, E.tooBig],
+    errors: [E.badToken, { status: 400, when: 'The medicine is not on this phone\'s plan (`unknown_medicine`), the slot does not belong to the medicine (`invalid_slot`), the time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid' }, { status: 429, when: 'More than 30 doses in a minute from this phone (`rate_limited`); the phone tries again' }, E.tooBig],
   },
   {
     method: 'POST', path: '/api/device/alerts', area: 'phone', auth: 'device', summary: 'Raise an alert for the family',
     description: 'Kinds: `missed_dose`, `double_dose`, `emergency`. `missed_dose` and `emergency` are created only if the family consented; the answer says why not (`created: false`, `reason: no_consent`). A missed or repeated-dose alert is unique per slot (`reason: duplicate` on a retry); every emergency is recorded. Answers 201 when created, 200 otherwise.',
     request: { schema: AlertInputSchema, example: { kind: 'emergency', atMs: 1795800000000 } },
     response: { schema: AlertResultSchema }, status: 201,
-    errors: [E.badToken, { status: 400, when: 'The time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid' }],
+    errors: [E.badToken, { status: 400, when: 'The time is more than 24 hours ahead of the server (`invalid_time`), or the body is invalid' }, { status: 429, when: 'More than 10 alerts in a minute from this phone (`rate_limited`); the phone tries again' }],
   },
 
   // ---- live
