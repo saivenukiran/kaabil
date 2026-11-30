@@ -858,3 +858,11 @@ html:has(.landing) { scroll-behavior: smooth; }
 
 /* ---- Merge of PR #51 (alarm and Call tiles) with the home tiles: one set of Call tiles on each screen size ---- */
 @media (max-width: 899px) { .person > nav.everyday { display: none; } }
+
+/* ---- A notice for a device with no voice for the language (VoiceToast): in the page flow, never over the controls ---- */
+.voice-toast { margin: 8px 0 12px; padding: 12px 14px; background: #fff4d6; border: 1.5px solid #e6c15a; border-radius: 16px; color: var(--ink); }
+.voice-toast p { margin: 0 0 6px; }
+.voice-toast-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.voice-toast-head p { margin: 4px 0 6px; }
+.voice-toast a { color: var(--ink); font-weight: 700; text-underline-offset: 3px; }
+.voice-toast-close { flex: none; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--surface); font-weight: 700; color: var(--ink); }
