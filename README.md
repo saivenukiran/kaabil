@@ -6,6 +6,8 @@ This is the **Round 2 prototype**, on a real backend. A family member signs in, 
 
 Try it with no install and no account: <https://kaabil.saivenukiran.workers.dev>.
 
+Watch the 2.5-minute demo video: <https://youtu.be/5zLX8T2JPDg>.
+
 ## Run it
 
 You need Docker. No API keys and no `.env` file are needed.
