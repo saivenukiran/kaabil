@@ -112,6 +112,8 @@ export function careRoutes(d: Deps) {
     const id = c.req.param('id');
     const role = await requireEditor(d.db, c.get('user').id, id);
     const v = await parseBody(c, UpdateGroupSchema);
+    // docs/fsd/09: consent is the owner's. A family member edits medicines and the person's details, not the alert switches.
+    if (v.consent && role !== 'owner') throw new HttpError(403, 'owner_only', 'Only the owner can change the alert switches.');
     const set: Partial<typeof careGroups.$inferInsert> = {};
     if (v.personName !== undefined) set.personName = v.personName;
     if (v.address !== undefined) set.address = v.address;

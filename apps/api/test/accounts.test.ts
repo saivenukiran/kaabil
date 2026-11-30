@@ -168,6 +168,19 @@ describe('invitations and roles (FR-AUTH-03, FR-AUTH-04)', () => {
     expect((await member.call('POST', '/api/auth/organization/update-member-role', { memberId: otherMemberId, role: 'owner', organizationId: groupId })).status).toBe(403);
   });
 
+  it('consent is the owner\'s: a member can edit the person\'s details but not the alert switches, and the owner can', async () => {
+    const { owner, other: member, groupId } = await groupWith('member');
+    const g = `/api/care/groups/${groupId}`;
+    expect((await member.call('PATCH', g, { personName: 'Amma Garu' })).status).toBe(200);
+    const refused = await member.call('PATCH', g, { consent: { missedDose: false, emergency: false } });
+    expect(refused.status).toBe(403);
+    expect((await json<{ error: { code: string } }>(refused)).error.code).toBe('owner_only');
+    const still = await json<{ consent: { missedDose: boolean; emergency: boolean } }>(await owner.call('GET', g));
+    expect(still.consent).toEqual({ missedDose: true, emergency: true });
+    expect((await owner.call('PATCH', g, { consent: { missedDose: false, emergency: true } })).status).toBe(200);
+    expect((await json<{ consent: { missedDose: boolean } }>(await owner.call('GET', g))).consent.missedDose).toBe(false);
+  });
+
   it('the owner changes a role, and the group always keeps an owner', async () => {
     const { owner, other, groupId, otherMemberId } = await groupWith('viewer');
     expect((await owner.call('POST', '/api/auth/organization/update-member-role', { memberId: otherMemberId, role: 'member', organizationId: groupId })).status).toBe(200);
