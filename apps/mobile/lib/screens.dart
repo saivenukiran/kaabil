@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'languages.g.dart';
+import 'home_surfaces.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -575,7 +576,8 @@ class M06 extends StatelessWidget {
                 border: Border.all(color: K.white, width: 5),
                 boxShadow: [BoxShadow(color: K.ring.withValues(alpha: .25), spreadRadius: 12)],
               ),
-              child: const Mascot(size: 200),
+              // The brows follow the text colour; on this light disc they need ink, not the dark screen's light text.
+              child: DefaultTextStyle.merge(style: const TextStyle(color: K.ink), child: const Mascot(size: 200)),
             ),
           ),
           gap(26),
@@ -1053,6 +1055,19 @@ class M07 extends StatelessWidget {
           ToggleRow(
               title: 'Emergency phrase heard', hint: "Also shows 112 on ${app.name.text}'s screen", on: app.alertEmergency,
               onChanged: (v) => app.set(() => app.alertEmergency = v)),
+          gap(16),
+          Text('OUTSIDE THE APP · ANDROID', style: label()),
+          Text("Add Kaabil's widgets from the home screen's widget list: the next medicine with SOS, and the family's day.",
+              style: body(14, color: K.muted)),
+          gap(10),
+          ValueListenableBuilder(
+            valueListenable: HomeSurfaces.bubbleShown,
+            builder: (context, on, _) => ToggleRow(
+                title: 'Floating Kaabil button',
+                hint: "On ${app.name.text}'s phone, over every app: SOS, call family, talk. Needs 'Display over other apps'.",
+                on: on,
+                onChanged: HomeSurfaces.bubble),
+          ),
           gap(16),
           Text('EMERGENCY CARD', style: label()),
           Text('What a helper sees under 112. Fill only what you know; health facts show "as reported".',

@@ -81,8 +81,9 @@ export const api = (method, path, more = {}) => ({ type: 'api_request', method, 
 
 // ---- the app's own controls
 // The order of the top bar: the three main views, then the More views (Weekly report comes after Account).
-export const NAV = { person: 1, family: 2, settings: 3, account: 4, report: 5, split: 6, tests: 7, voice: 8, roadmap: 9, setup: 10 };
-export const topNav = (view) => `nav.top-nav button:nth-child(${NAV[view]})`;
+// Tabs are found by their name, not their position: the order depends on who set Kaabil up (a caregiver's first tab is Family).
+export const topNav = (view) => `nav.top-nav button[data-view="${view}"]`;
+export const tabBar = (view) => `nav.tabbar button[data-view="${view}"]`;
 export const SECTION = {
   person: 'section[aria-label="Person screen"]',
   family: 'section[aria-label="Family dashboard"]',

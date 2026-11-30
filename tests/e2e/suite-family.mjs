@@ -1,6 +1,6 @@
 // The family dashboard and Settings, on the demo data of this browser (no account): what each part shows,
 // the empty states, adding and removing medicines, alerts, the week grid, and what Settings keeps between visits.
-import { SECTION, attr, clear, click, count, consoleClean, enabled, disabled, exactText, fill, go, js, key, noText, pick, see, gone, text, value, wait, SOS, START, openDemo, tap } from './lib.mjs';
+import { tabBar, SECTION, attr, clear, click, count, consoleClean, enabled, disabled, exactText, fill, go, js, key, noText, pick, see, gone, text, value, wait, SOS, START, openDemo, tap } from './lib.mjs';
 
 const MED = '#med';
 const READ = '#medicines .typed > button';
@@ -205,7 +205,7 @@ export const FAMILY = [
       click('.person .messages .chips .chip:nth-child(2)'),
       click('.person .messages .med-line > button'),
       text('.tabbar .tab-badge', '1'),
-      click('nav.tabbar button:nth-child(2)'),
+      click(tabBar('family')),
       see(SECTION.family),
       // Opening the family's Today page is not reading the message: the number stays until the Messages page is opened.
       text('.tabbar .tab-badge', '1'),

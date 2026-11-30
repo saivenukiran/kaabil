@@ -520,8 +520,8 @@ class Swatch extends StatelessWidget {
 
 enum MascotState { idle, listening, speaking }
 
-/// The round yellow face with a sprout. Blinks; rings breathe on a 3.2s loop while
-/// listening; the mouth moves while speaking. All motion stops with reduce-motion.
+/// Kaabil's eyes (the canvas Mascot): brows and two big eyes. The pupils glance and the eyes blink;
+/// rings breathe on a 3.2s loop while listening; the brows lift while speaking. All motion stops with reduce-motion.
 class Mascot extends StatefulWidget {
   const Mascot({super.key, this.state = MascotState.idle, this.size = 236, this.photo = false});
   final MascotState state;
@@ -581,18 +581,9 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
                   )
                 : ValueListenableBuilder(
                     valueListenable: _t,
-                    // The approved pastel artwork; it breathes gently while speaking.
-                    builder: (_, t, child) => Transform.scale(
-                      scale: widget.state == MascotState.speaking && !still ? 1 + .025 * _wave(t, 1.2) : 1,
-                      child: child,
-                    ),
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (r) => const RadialGradient(
-                        colors: [Colors.black, Colors.black, Colors.transparent],
-                        stops: [0, .62, 1],
-                      ).createShader(r),
-                      child: Image.asset('assets/images/mascot.webp', fit: BoxFit.contain),
+                    builder: (_, t, _) => CustomPaint(
+                      painter: _Eyes(still ? 0 : t, DefaultTextStyle.of(context).style.color ?? K.ink,
+                          speaking: widget.state == MascotState.speaking),
                     ),
                   ),
           ),
@@ -603,6 +594,49 @@ class _MascotState extends State<Mascot> with SingleTickerProviderStateMixin {
 }
 
 double _wave(double t, double period) => .5 - .5 * math.cos(2 * math.pi * (t % period) / period);
+
+/// The eyes, drawn in the canvas's 280×170 box and scaled to fit. Brows take the text colour, so they show on light and dark screens.
+class _Eyes extends CustomPainter {
+  _Eyes(this.t, this.brow, {this.speaking = false});
+  final double t;
+  final Color brow;
+  final bool speaking;
+
+  @override
+  void paint(Canvas c, Size size) {
+    final k = size.width / 280;
+    c.translate(0, (size.height - 170 * k) / 2);
+    c.scale(k);
+    final lift = speaking ? -8 * _wave(t, .8) : 0.0;
+    c.drawPath(
+        Path()
+          ..moveTo(38, 35 + lift)
+          ..quadraticBezierTo(63, 13 + lift, 90, 27 + lift)
+          ..moveTo(190, 27 + lift)
+          ..quadraticBezierTo(217, 13 + lift, 242, 35 + lift),
+        Paint()
+          ..color = brow
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 12
+          ..strokeCap = StrokeCap.round);
+    // A blink: a quick squeeze every 6 s.
+    final p = (t % 6) / 6;
+    final open = p > .94 && p < 1 ? (1 - math.sin((p - .94) / .06 * math.pi) * .9) : 1.0;
+    final glance = 6 * _wave(t, 6);
+    for (final cx in [76.0, 204.0]) {
+      c.save();
+      c.translate(cx, 104);
+      c.scale(1, open);
+      c.drawOval(Rect.fromCenter(center: Offset.zero, width: 104, height: 110), Paint()..color = const Color(0xFFFFFDFB));
+      c.drawCircle(Offset(10 + glance, 6), 32, Paint()..color = const Color(0xFF23334B));
+      c.drawCircle(Offset(glance, -5), 10, Paint()..color = const Color(0xFFFFFFFF));
+      c.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Eyes old) => old.t != t || old.brow != brow || old.speaking != speaking;
+}
 
 class _Rings extends CustomPainter {
   _Rings(this.t);

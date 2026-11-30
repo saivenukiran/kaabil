@@ -1,7 +1,7 @@
 // The app's frame: first run, every view's address, the two navigation bars, the demo controls, languages,
 // saving between visits, and the checks that apply to every screen (console, network, layout, accessibility,
 // security headers, speed). No server account is needed: these run against the app as a stranger finds it.
-import { U, SECTION, accessible, api, attr, click, clock, consoleClean, count, fill, demo, go, goPlain, js, networkClean, noText, noTruncation, openDemo, secure, see, gone, text, title, topNav, url, wait, SKIP_SETUP } from './lib.mjs';
+import { U, SECTION, accessible, api, attr, click, clock, consoleClean, count, fill, demo, go, goPlain, js, networkClean, noText, noTruncation, openDemo, secure, see, gone, text, title, tabBar, topNav, url, wait, SKIP_SETUP } from './lib.mjs';
 
 const VIEWS = [
   { view: 'person', label: 'Person screen' },
@@ -74,13 +74,13 @@ export const SHELL = [
     steps: [
       goPlain('/#setup'),
       click('button.link-button'),
-      see(SECTION.person),
+      see(SECTION.family),
       goPlain('/'),
       see('.landing'),
       text('.landing-cta .btn', 'Open Kaabil'),
       text('.landing-cta .landing-link', 'Start setup again'),
       click('.landing-cta .btn'),
-      see(SECTION.person),
+      see(SECTION.family),
       gone('.landing'),
     ],
   },
@@ -261,7 +261,10 @@ export const SHELL = [
     tags: ['ui', 'desktop'],
     steps: [
       ...SKIP_SETUP,
+      see(SECTION.family),
+      click(topNav('person')),
       see(SECTION.person),
+      url('/person'),
       click(topNav('family')),
       see(SECTION.family),
       url('/family'),
@@ -289,17 +292,17 @@ export const SHELL = [
       goPlain('/#setup'), click('button.link-button'), goPlain('/?demo#person'),
       see('nav.tabbar'),
       count('nav.tabbar button', 4),
-      click('nav.tabbar button:nth-child(2)'),
+      click(tabBar('family')),
       see(SECTION.family),
-      click('nav.tabbar button:nth-child(4)'),
+      click(tabBar('more')),
       see('.more-sheet[role="menu"]'),
       count('.more-sheet button[role="menuitem"]', 7),
       click('.more-sheet button:nth-child(4)'),
       see(SECTION.tests),
       gone('.more-sheet'),
-      click('nav.tabbar button:nth-child(4)'),
+      click(tabBar('more')),
       see('.more-sheet'),
-      click('nav.tabbar button:nth-child(4)'),
+      click(tabBar('more')),
       gone('.more-sheet'),
       consoleClean(),
     ],

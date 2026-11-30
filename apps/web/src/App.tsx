@@ -15,7 +15,7 @@ import { useThread } from './messages';
 import { isPairedDevice, useCloud } from './cloud';
 import { Icon } from './ui/parts';
 import { resetDemo, update, useAppState } from './store';
-import { resetExtras, updateExtras, useExtras } from './extras';
+import { getExtras, homeTab, resetExtras, updateExtras, useExtras } from './extras';
 import { currentPart, currentTab, normalizeLocation, partFromPath, PATHS, pushTab, tabFromLegacyHash, tabFromPath, type Tab } from './routes';
 
 // An old-style #family link becomes /family before anything is shown.
@@ -114,13 +114,16 @@ export function App() {
   useEffect(() => {
     if (part && window.matchMedia('(min-width: 900px)').matches) document.getElementById(part)?.scrollIntoView({ block: 'start' });
   }, [part, tab]);
+  const home = homeTab(extras, isPairedDevice());
+  // Each home leads its own tab bar: the dashboard first for a caregiver, the person's screen first on their phone.
+  const tabs = home === 'family' ? [MAIN[1]!, MAIN[0]!, MAIN[2]!] : MAIN;
   const name = state.person.name || 'Person';
   const MORE = MORE_ALL.filter((t) => extras.demo || !DEV_ONLY.includes(t.id));
   const label = (t: { id: Tab; label: string }) => (t.id === 'person' ? name : t.label);
 
   // The first page everyone sees, except the person's own paired phone. "Try Kaabil" goes to the setup the app always started with;
   // someone who has already set up gets "Open Kaabil" instead, which continues where they left off.
-  if (tab === 'welcome') return <Landing returning={extras.onboarded} onTry={() => go('setup')} onOpen={() => go('person')} onAccount={() => go('account')} onDemo={startDemo} />;
+  if (tab === 'welcome') return <Landing returning={extras.onboarded} onTry={() => go('setup')} onOpen={() => go(home)} onAccount={() => go('account')} onDemo={startDemo} />;
 
   return (
     <div className="app">
@@ -128,15 +131,15 @@ export function App() {
         <div className="top-row">
           <a className="brand" href={PATHS.welcome} title="Back to the main page">kaabil<small>PROTOTYPE</small></a>
           <nav className="top-nav" aria-label="Views">
-            {MAIN.map((t) => (
-              <button key={t.id} type="button" className={`pill-btn ${tab === t.id ? 'active' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
+            {tabs.map((t) => (
+              <button key={t.id} type="button" data-view={t.id} className={`pill-btn ${tab === t.id ? 'active' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
             ))}
             <div className="more-menu">
-              <button type="button" className={`pill-btn ${MORE.some((m) => m.id === tab) ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={menuOpen} aria-current={MORE.some((m) => m.id === tab) ? "page" : undefined} onClick={() => setMenuOpen(!menuOpen)}>More <span aria-hidden="true">▾</span></button>
+              <button type="button" data-view="more" className={`pill-btn ${MORE.some((m) => m.id === tab) ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={menuOpen} aria-current={MORE.some((m) => m.id === tab) ? "page" : undefined} onClick={() => setMenuOpen(!menuOpen)}>More <span aria-hidden="true">▾</span></button>
               {menuOpen && (
                 <div className="more-pop" role="menu" aria-label="More views">
                   {MORE.map((t) => (
-                    <button key={t.id} type="button" role="menuitem" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
+                    <button key={t.id} type="button" role="menuitem" data-view={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
                   ))}
                 </div>
               )}
@@ -167,7 +170,7 @@ export function App() {
       <main key={tab} className={`view ${tab === 'split' ? 'split' : ''}`.trim()}>
         {/* One page title per view for screen readers (PR #33 UI-02); the screens keep their visible h2s. */}
         <h1 className="sr-only">Kaabil · {tab === 'person' ? `${name}'s screen` : tab === 'setup' ? 'Setup' : [...MAIN, ...MORE_ALL].find((t) => t.id === tab)?.label}</h1>
-        {tab === 'setup' && <Onboarding done={() => go('person', true)} openAccount={() => go('account')} />}
+        {tab === 'setup' && <Onboarding done={() => go(homeTab(getExtras(), isPairedDevice()), true)} openAccount={() => go('account')} />}
         {(tab === 'person' || tab === 'split') && <PersonScreen part={tab === 'split' ? '' : part} />}
         {(tab === 'family' || tab === 'split') && <FamilyScreen part={tab === 'split' ? '' : part} openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} openAccount={() => go('account')} openReport={() => go('report')} />}
         {tab === 'account' && <AccountScreen openFamily={() => go('family')} openPerson={() => go('person')} />}
@@ -182,14 +185,14 @@ export function App() {
 
       {moreOpen && (
         <div className="more-sheet" role="menu" aria-label="More views">
-          {MORE.map((t) => <button key={t.id} type="button" role="menuitem" className="btn outline" style={{ minHeight: 56 }} onClick={() => go(t.id)}><b style={{ fontSize: 20 }}>{t.label}</b></button>)}
+          {MORE.map((t) => <button key={t.id} type="button" role="menuitem" data-view={t.id} className="btn outline" style={{ minHeight: 56 }} onClick={() => go(t.id)}><b style={{ fontSize: 20 }}>{t.label}</b></button>)}
         </div>
       )}
       <nav className="tabbar" aria-label="Views">
-        {MAIN.map((t) => (
-          <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}><Icon name={t.icon} />{label(t)}{t.id === 'family' && familyUnread > 0 && <span className="tab-badge" aria-label={`${familyUnread} new messages`}>{familyUnread}</span>}</button>
+        {tabs.map((t) => (
+          <button key={t.id} type="button" data-view={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}><Icon name={t.icon} />{label(t)}{t.id === 'family' && familyUnread > 0 && <span className="tab-badge" aria-label={`${familyUnread} new messages`}>{familyUnread}</span>}</button>
         ))}
-        <button type="button" aria-expanded={moreOpen} aria-current={MORE_ALL.some((m) => m.id === tab) ? 'page' : undefined} onClick={() => setMoreOpen(!moreOpen)}><Icon name="more" />More</button>
+        <button type="button" data-view="more" aria-expanded={moreOpen} aria-current={MORE_ALL.some((m) => m.id === tab) ? 'page' : undefined} onClick={() => setMoreOpen(!moreOpen)}><Icon name="more" />More</button>
       </nav>
     </div>
   );

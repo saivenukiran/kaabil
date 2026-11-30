@@ -155,7 +155,16 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--lavender)
 
 /* ---------- Mascot ---------- */
 .mascot { position: relative; display: grid; place-items: center; flex: none; }
-.mascot img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; -webkit-mask-image: radial-gradient(circle closest-side, #000 62%, transparent 100%); mask-image: radial-gradient(circle closest-side, #000 62%, transparent 100%); }
+.mascot .eyes { height: auto; overflow: visible; }
+.mascot .brows { fill: none; stroke: currentColor; stroke-width: 12; stroke-linecap: round; }
+.mascot .white { fill: #fffdfb; stroke: #23334b; stroke-width: 3; stroke-opacity: .15; }
+.mascot .pupils circle { fill: #23334b; }
+.mascot .pupils .glint { fill: #fff; }
+.mascot .lids { transform-box: fill-box; transform-origin: center; animation: blink 6s infinite; }
+.mascot .pupils { animation: glance 6s ease-in-out infinite; }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@keyframes glance { 45%, 55% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .mascot .lids, .mascot .pupils { animation: none; } }
 .mascot .ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #b5a1bd; opacity: .35; display: none; }
 .mascot .ring.r1 { inset: 8%; opacity: .6; }
 .mascot.listening .ring { display: block; animation: breathe 3.2s ease-in-out infinite; }
@@ -181,6 +190,11 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--lavender)
 .say-card .said { font-family: var(--display); font-weight: 700; font-size: var(--t-button); line-height: 1.4; margin-top: 4px; }
 .say-card.caption .said { font-size: 30px; }
 .say-card .heard { font-size: var(--t-small); margin-top: 6px; }
+.say-card .convo { max-height: 168px; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 8px; margin: 6px 0 8px; padding-top: 18px; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22px); mask-image: linear-gradient(to bottom, transparent, #000 22px); }
+.say-card .convo::-webkit-scrollbar { display: none; }
+.say-card .convo:focus-visible { outline: 3px solid var(--focus, #514581); outline-offset: 2px; }
+.say-card .convo p { font-size: var(--t-small); opacity: .72; max-width: 88%; }
+.say-card .convo p.me { align-self: flex-end; text-align: right; background: var(--lavender); color: var(--ink); padding: 4px 12px; border-radius: 14px 14px 4px 14px; opacity: .9; }
 .say-card.caption .eyebrow, .say-card.caption .heard { color: var(--lavender); }
 .you-can-say { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .you-can-say button { background: var(--p-surface); color: var(--p-ink); border: 1.5px solid var(--p-line); border-radius: 999px; padding: 8px 16px; min-height: 48px; font-family: var(--display); font-weight: 700; font-size: var(--t-body); }
@@ -461,7 +475,8 @@ button.landing-link { background: none; border: 0; padding: 0; font: inherit; fo
 .landing-end-btn .btn + .btn { margin-top: 8px; }
 
 /* ---------- Motion: quick, calm and optional (the reduced-motion rule at the top switches all of it off) ---------- */
-/* In-app transitions only fade: nothing moves under a finger or a test's tap. (The landing page, where nothing is tapped while it plays, slides: see ise.) */
+/* In-app transitions only fade: nothing moves under a finger or a test's tap. (The landing page, where nothing is tapped while it plays, slides: see 
+ise.) */
 @keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
 @keyframes attn { 0%, 100% { box-shadow: var(--shadow-1); } 40% { box-shadow: 0 0 0 5px rgba(215, 38, 61, .22), var(--shadow-1); } }
@@ -577,13 +592,6 @@ a.mini { text-decoration: none; display: inline-flex; align-items: center; justi
     radial-gradient(ellipse at 70% 60%, #dfc6ef, transparent 58%),
     #e9e1f3;
 }
-.eyes { width: min(300px, 82%); }
-.eyes .eye-art { width: 100%; height: auto; display: block; }
-.eyes .brows { stroke: #23334b; }
-.person[data-theme='dark'] .eyes .brows, .person[data-theme='contrast'] .eyes .brows { stroke: #f0e6fa; }
-.eyes .pupils { transform-origin: center; }
-.eyes.listening .pupils { animation: look 6s ease-in-out infinite; }
-@keyframes look { 0%, 100% { transform: translateX(0); } 45%, 55% { transform: translateX(3px); } }
 .state-word { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .bars { display: inline-flex; gap: 3px; align-items: center; }
 .bars i { width: 3px; border-radius: 10px; background: currentColor; height: 7px; animation: wave 3.2s ease-in-out infinite; }
@@ -600,7 +608,7 @@ a.mini { text-decoration: none; display: inline-flex; align-items: center; justi
 .msg p { margin: 0; font-family: var(--display); font-size: 22px; font-weight: 600; line-height: 1.4; }
 .msg.me { align-self: flex-end; text-align: right; background: var(--lavender); color: var(--ink); padding: 8px 14px; border-radius: 18px 18px 4px 18px; }
 .chat .say-card:not(.caption) { background: none; border: 0; padding: 4px 0 0; }
-@media (prefers-reduced-motion: reduce) { .eyes .pupils, .bars i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bars i { animation: none; } }
 
 /* ---- The landing page, sleeker: glass top bar, a drifting pastel hero, lift and glow, fade-up on scroll ---- */
 html:has(.landing) { scroll-behavior: smooth; }
@@ -764,3 +772,7 @@ html:has(.landing) { scroll-behavior: smooth; }
 .landing-link, .link-button { color: #4a3f78; }
 .landing-link:hover, .link-button:hover { color: var(--ink); }
 .card.soft .ok, .checklist .ok { color: #0f6a38; }
+
+/* The eyes at full width on the person's screen: the Mascot drawing, no listening rings. */
+.eyes-hero { display: flex; justify-content: center; width: 100%; }
+.eyes-hero .ring { display: none; }

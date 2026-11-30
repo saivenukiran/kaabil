@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'home_surfaces.dart';
 import 'screens.dart';
 import 'state.dart';
 import 'ui.dart';
@@ -33,11 +34,37 @@ class Root extends StatefulWidget {
 class _RootState extends State<Root> {
   bool splash = true;
   int tab = 0;
+  bool _homeShown = false;
+
+  /// Two flows, two homes: the person's phone (paired, or set up for themselves) opens on their screen;
+  /// a caregiver opens on the family dashboard.
+  int get home => app.paired || !app.helping ? 0 : 1;
 
   @override
   void initState() {
     super.initState();
     Future.delayed(const Duration(milliseconds: 2200), () => mounted ? setState(() => splash = false) : null);
+    HomeSurfaces.action.addListener(_onAction);
+    HomeSurfaces.attach(app);
+  }
+
+  @override
+  void dispose() {
+    HomeSurfaces.action.removeListener(_onAction);
+    super.dispose();
+  }
+
+  /// A tap on a home-screen widget or the bubble.
+  void _onAction() {
+    final a = HomeSurfaces.action.value;
+    if (a == null || !app.onboarded) return;
+    HomeSurfaces.action.value = null;
+    setState(() {
+      splash = false;
+      tab = a == 'family' ? 1 : 0;
+    });
+    if (a == 'sos') app.sos();
+    if (a == 'call') app.callFamily();
   }
 
   @override
@@ -49,8 +76,13 @@ class _RootState extends State<Root> {
             page = const Splash();
           } else if (!app.onboarded) {
             tab = 0;
+            _homeShown = false;
             page = const Onboarding();
           } else {
+            if (!_homeShown) {
+              _homeShown = true;
+              tab = home;
+            }
             page = Column(children: [
               Expanded(child: const [PersonTab(), M04(), M07(), M08()][tab]),
               _Tabs(tab, (i) => setState(() => tab = i)),
