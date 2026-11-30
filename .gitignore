@@ -23,3 +23,6 @@ packages/edge/public/
 
 # Local API database for `pnpm --filter @kaabil/api dev:lite`.
 .pglite*/
+
+# Demo video material (script, recordings, voice) is private and lives outside this repository.
+demo/
