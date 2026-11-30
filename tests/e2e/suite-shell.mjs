@@ -1,7 +1,7 @@
 // The app's frame: first run, every view's address, the two navigation bars, the demo controls, languages,
 // saving between visits, and the checks that apply to every screen (console, network, layout, accessibility,
 // security headers, speed). No server account is needed: these run against the app as a stranger finds it.
-import { U, SECTION, accessible, api, attr, click, clock, consoleClean, count, demo, go, goPlain, js, networkClean, noText, noTruncation, openDemo, secure, see, gone, text, title, topNav, url, wait, SKIP_SETUP } from './lib.mjs';
+import { U, SECTION, accessible, api, attr, click, clock, consoleClean, count, fill, demo, go, goPlain, js, networkClean, noText, noTruncation, openDemo, secure, see, gone, text, title, topNav, url, wait, SKIP_SETUP } from './lib.mjs';
 
 const VIEWS = [
   { view: 'person', label: 'Person screen' },
@@ -12,6 +12,7 @@ const VIEWS = [
   { view: 'voice', label: 'Voice check' },
   { view: 'roadmap', label: 'About this prototype' },
   { view: 'setup', label: 'Setup' },
+  { view: 'report', label: 'Weekly report' },
 ];
 
 const T = { ui: 'ui', desk: 'desktop' };
@@ -54,12 +55,12 @@ export const SHELL = [
     ],
   },
   {
-    name: 'LP-02 Try Kaabil opens the first step of the setup',
+    name: 'LP-02 Set up for my family opens the first step of the setup',
     tags: ['ui', 'smoke'],
     requirements: ['first-run'],
     steps: [
       goPlain('/'),
-      click('.landing-cta .btn'),
+      click('.landing-cta .btn.outline'),
       see(SECTION.setup),
       text('.onboard .eyebrow', 'Step 1 of 4'),
       js("location.hash === '#setup'", true),
@@ -68,11 +69,10 @@ export const SHELL = [
     ],
   },
   {
-    name: 'LP-03 Someone who has set up sees the landing page too, with Open Kaabil instead of Try Kaabil',
+    name: 'LP-03 Someone who has set up sees the landing page too, with Open Kaabil instead of Try the demo',
     tags: ['ui'],
     steps: [
-      goPlain('/'),
-      click('.landing-cta .btn'),
+      goPlain('/#setup'),
       click('button.link-button'),
       see(SECTION.person),
       goPlain('/'),
@@ -92,7 +92,38 @@ export const SHELL = [
   {
     name: 'LP-06 "Create an account or sign in" opens the account page',
     tags: ['ui'],
-    steps: [goPlain('/'), text('.landing-cta .btn.outline', 'Create an account or sign in'), click('.landing-cta .btn.outline'), see(SECTION.account)],
+    steps: [goPlain('/'), text('.landing-cta button.landing-link', 'Create an account or sign in'), click('.landing-cta button.landing-link'), see(SECTION.account)],
+  },
+  {
+    name: 'LP-09 Try the demo shows Kaabil working in one tap: her screen, the sample medicine and a guide, no account',
+    tags: ['ui', 'smoke'],
+    steps: [
+      goPlain('/'),
+      text('.landing-cta .btn', 'Try the demo'),
+      click('.landing-cta .btn'),
+      see(SECTION.person),
+      see('.demo-guide'),
+      text('.demo-guide', 'Metformin'),
+      click('.demo-guide .landing-link'),
+      see(SECTION.setup),
+      consoleClean(),
+    ],
+  },
+  {
+    name: 'LP-10 A first-timer with no medicine is told what to do, and can add one before pressing Start',
+    tags: ['ui', 'smoke'],
+    steps: [
+      goPlain('/#person'),
+      text(SECTION.person, 'No medicine yet'),
+      see('.add-med[open]'),
+      fill('#pm-line', 'Aspirin 75, OD'),
+      click('.add-med .med-line > button'),
+      see('.add-med .draft'),
+      click('.add-med .draft .btn.ink'),
+      text('.add-med', 'Added Aspirin 75.'),
+      gone('.person > .notice'),
+      consoleClean(),
+    ],
   },
   {
     name: 'LP-04 The landing page has its own address',
@@ -208,8 +239,8 @@ export const SHELL = [
       see(SECTION.family),
       click('nav.tabbar button:nth-child(4)'),
       see('.more-sheet[role="menu"]'),
-      count('.more-sheet button[role="menuitem"]', 6),
-      click('.more-sheet button:nth-child(3)'),
+      count('.more-sheet button[role="menuitem"]', 7),
+      click('.more-sheet button:nth-child(4)'),
       see(SECTION.tests),
       gone('.more-sheet'),
       click('nav.tabbar button:nth-child(4)'),
