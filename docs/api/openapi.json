@@ -36,6 +36,10 @@
       "description": "Calls"
     },
     {
+      "name": "agent",
+      "description": "Voice agent: Sarvam phones the person, and its tools"
+    },
+    {
       "name": "dev",
       "description": "Developer console (only when KAABIL_DEV_CONSOLE=1)"
     }
@@ -7208,6 +7212,896 @@
         ]
       }
     },
+    "/api/care/groups/{id}/agent-call": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Ask the voice agent to phone the person now about one dose",
+        "description": "Sarvam's voice agent rings the number given, reminds the person of this dose in their language, and can record it after a clear yes, snooze it, take a message or tell the family. The number is passed to Sarvam for this call and not stored by Kaabil. Needs the agent settings on the server (`SARVAM_AGENT_*`); without them the answer is 503 `not_set_up`. At most 3 calls in 10 minutes per care group.",
+        "operationId": "postApiCareGroupsIdAgentcall",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The care group id: from POST /api/care/groups or GET /api/care/me",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "attemptId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "attemptId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The medicine is not due at that time (`unknown_slot`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "There is no signed-in session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is a viewer in this group: viewers only read (code `read_only`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Called too often (`rate_limited`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Sarvam did not place the call (`call_failed`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The voice agent is not set up on this server (`not_set_up`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "medicineId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "time": {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "phoneNumber": {
+                    "type": "string",
+                    "pattern": "^\\+[1-9]\\d{7,14}$"
+                  }
+                },
+                "required": [
+                  "medicineId",
+                  "time",
+                  "phoneNumber"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "medicineId": "MEDICINE_ID",
+                "time": "08:00",
+                "phoneNumber": "+910000000000"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/today": {
+      "get": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Today's medicines, which doses are taken, and today's everyday reminders",
+        "description": "The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. `thisDoseTaken` is true when the call's dose is already recorded, so the agent says so and never suggests another tablet. Reminders are those for every day and for today.",
+        "operationId": "getApiAgentToday",
+        "parameters": [
+          {
+            "name": "x-kaabil-call",
+            "in": "header",
+            "required": true,
+            "description": "Send `$CALL_REF`",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "thisDoseTaken": {
+                      "type": "boolean"
+                    },
+                    "medicines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "strength": {
+                            "type": "string"
+                          },
+                          "times": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "takenAt": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "strength",
+                          "times",
+                          "takenAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "reminders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string"
+                          },
+                          "times": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "times",
+                          "note"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "thisDoseTaken",
+                    "medicines",
+                    "reminders"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The agent token is missing or wrong, or the voice agent is not set up on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agent": []
+          }
+        ]
+      }
+    },
+    "/api/agent/family-messages": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "The family's unread messages, to read aloud",
+        "description": "The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. Oldest first. Returning them marks them read, as when the person opens them on the phone.",
+        "operationId": "postApiAgentFamilymessages",
+        "parameters": [
+          {
+            "name": "x-kaabil-call",
+            "in": "header",
+            "required": true,
+            "description": "Send `$CALL_REF`",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "by": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "by",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "messages"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The agent token is missing or wrong, or the voice agent is not set up on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agent": []
+          }
+        ]
+      }
+    },
+    "/api/agent/doses": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Record the dose of this call (after a clear yes)",
+        "description": "The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. Saves the dose as taken by voice. A second call for the same slot changes nothing and answers `already_recorded`.",
+        "operationId": "postApiAgentDoses",
+        "parameters": [
+          {
+            "name": "x-kaabil-call",
+            "in": "header",
+            "required": true,
+            "description": "Send `$CALL_REF`",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "recorded",
+                        "already_recorded",
+                        "snoozed",
+                        "not_snoozed",
+                        "logged",
+                        "family_notified",
+                        "not_sent",
+                        "message_sent"
+                      ]
+                    },
+                    "nextInMinutes": {
+                      "type": "number"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The agent token is missing or wrong, or the voice agent is not set up on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agent": []
+          }
+        ]
+      }
+    },
+    "/api/agent/snooze": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Ring the person again in 10 minutes",
+        "description": "The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. At most 3 snoozes per dose; after that the answer is `not_snoozed` and the missed-dose check takes over. A server restart forgets a pending re-call.",
+        "operationId": "postApiAgentSnooze",
+        "parameters": [
+          {
+            "name": "x-kaabil-call",
+            "in": "header",
+            "required": true,
+            "description": "Send `$CALL_REF`",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "recorded",
+                        "already_recorded",
+                        "snoozed",
+                        "not_snoozed",
+                        "logged",
+                        "family_notified",
+                        "not_sent",
+                        "message_sent"
+                      ]
+                    },
+                    "nextInMinutes": {
+                      "type": "number"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The agent token is missing or wrong, or the voice agent is not set up on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agent": []
+          }
+        ]
+      }
+    },
+    "/api/agent/checkin": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Tell the family how the person is (a check-in note)",
+        "description": "The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. The note appears in the family's conversation, from \"Kaabil (phone call)\".",
+        "operationId": "postApiAgentCheckin",
+        "parameters": [
+          {
+            "name": "x-kaabil-call",
+            "in": "header",
+            "required": true,
+            "description": "Send `$CALL_REF`",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "recorded",
+                        "already_recorded",
+                        "snoozed",
+                        "not_snoozed",
+                        "logged",
+                        "family_notified",
+                        "not_sent",
+                        "message_sent"
+                      ]
+                    },
+                    "nextInMinutes": {
+                      "type": "number"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON or does not match the schema (unknown fields are refused)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The agent token is missing or wrong, or the voice agent is not set up on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 280
+                  }
+                },
+                "required": [
+                  "note"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "note": "Feeling fine, has had breakfast"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/alerts": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Tell the family: emergency, missed dose, unwell or a possible scam",
+        "description": "The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. `emergency` and `missed_dose` raise the same alerts as the phone (and need the same consent from the family; without it the answer is `not_sent`). `unwell` and `scam_alert` arrive as a message in the family's conversation.",
+        "operationId": "postApiAgentAlerts",
+        "parameters": [
+          {
+            "name": "x-kaabil-call",
+            "in": "header",
+            "required": true,
+            "description": "Send `$CALL_REF`",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "recorded",
+                        "already_recorded",
+                        "snoozed",
+                        "not_snoozed",
+                        "logged",
+                        "family_notified",
+                        "not_sent",
+                        "message_sent"
+                      ]
+                    },
+                    "nextInMinutes": {
+                      "type": "number"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON or does not match the schema (unknown fields are refused)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The agent token is missing or wrong, or the voice agent is not set up on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "emergency",
+                      "missed_dose",
+                      "unwell",
+                      "scam_alert"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 280
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "reason": "unwell",
+                "note": "Says her knee hurts today"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/messages": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Pass a message from the person to the family",
+        "description": "The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. Only after the agent read the message back and heard a clear yes. It appears in the conversation as from the person, by phone call.",
+        "operationId": "postApiAgentMessages",
+        "parameters": [
+          {
+            "name": "x-kaabil-call",
+            "in": "header",
+            "required": true,
+            "description": "Send `$CALL_REF`",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "recorded",
+                        "already_recorded",
+                        "snoozed",
+                        "not_snoozed",
+                        "logged",
+                        "family_notified",
+                        "not_sent",
+                        "message_sent"
+                      ]
+                    },
+                    "nextInMinutes": {
+                      "type": "number"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not valid JSON or does not match the schema (unknown fields are refused)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The agent token is missing or wrong, or the voice agent is not set up on this server",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "agent": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "example": {
+                "text": "Please bring my spectacles on Sunday"
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/dev/remind-now": {
       "post": {
         "tags": [
@@ -7375,6 +8269,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "The device token the person's phone receives when it pairs."
+      },
+      "agent": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "SARVAM_AGENT_TOOL_TOKEN, kept in Sarvam's secret store for the voice agent's tools."
       }
     }
   }

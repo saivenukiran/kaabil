@@ -28,7 +28,7 @@ describe('the route list', () => {
 
   it('says who may call each endpoint and what it answers on success', () => {
     for (const r of ROUTES) {
-      expect(['none', 'session', 'device', 'dev']).toContain(r.auth);
+      expect(['none', 'session', 'device', 'agent', 'dev']).toContain(r.auth);
       expect(r.summary.length, r.path).toBeGreaterThan(5);
       expect([200, 201, 204]).toContain(r.status);
     }
@@ -38,7 +38,7 @@ describe('the route list', () => {
     for (const r of ROUTES) {
       const statuses = (r.errors ?? []).map((e) => e.status);
       if (r.auth === 'session' || r.auth === 'dev') expect(statuses, `${r.method} ${r.path}`).toContain(401);
-      if (r.auth === 'device') expect(statuses, `${r.method} ${r.path}`).toContain(401);
+      if (r.auth === 'device' || r.auth === 'agent') expect(statuses, `${r.method} ${r.path}`).toContain(401);
       // anything that changes data with a cookie is also protected by the origin check
       if ((r.auth === 'session' || r.auth === 'dev') && r.method !== 'GET') expect(statuses, `${r.method} ${r.path}`).toContain(403);
     }
@@ -47,6 +47,7 @@ describe('the route list', () => {
   it('keeps paths in the places the server mounts them', () => {
     for (const r of ROUTES) expect(r.path.startsWith('/api/') || r.path === '/dev', r.path).toBe(true);
     for (const r of ROUTES) if (r.auth === 'device') expect(r.path.startsWith('/api/device/'), r.path).toBe(true);
+    for (const r of ROUTES) if (r.auth === 'agent') expect(r.path.startsWith('/api/agent/'), r.path).toBe(true);
   });
 
   it('lists Better Auth endpoints under /api/auth, each once (client.test.ts checks the client uses exactly these)', () => {
@@ -60,7 +61,8 @@ describe('the client calls shown in the documentation', () => {
   it('belong to listed endpoints, and every JSON endpoint has one except the page', () => {
     const keys = new Set(ROUTES.map((r) => `${r.method} ${r.path}`));
     for (const k of Object.keys(CLIENT_CALLS)) expect(keys.has(k), k).toBe(true);
-    for (const r of ROUTES) if (r.path !== '/dev') expect(CLIENT_CALLS[`${r.method} ${r.path}`], `${r.method} ${r.path}`).toBeTruthy();
+    // The agent's routes are called by Sarvam, not by our client.
+    for (const r of ROUTES) if (r.path !== '/dev' && r.auth !== 'agent') expect(CLIENT_CALLS[`${r.method} ${r.path}`], `${r.method} ${r.path}`).toBeTruthy();
   });
 
   it('are real functions on the typed client', () => {

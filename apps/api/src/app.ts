@@ -6,6 +6,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import type { Logger } from 'pino';
 import { VOICE_MAX_BYTES } from '@kaabil/contract';
 import { body, onError } from './http';
+import { agentRoutes } from './routes/agent';
 import { careRoutes } from './routes/care';
 import { devRoutes } from './routes/dev';
 import { deviceRoutes } from './routes/device';
@@ -81,6 +82,9 @@ export function createApp(d: Deps) {
     headers.set('x-forwarded-for', xff.split(',')[0]!.trim());
     return d.auth.handler(new Request(c.req.raw, { headers }));
   });
+  app.use('/api/agent/*', jsonLimit);
+  // Before the family's routes: its one family route (place a call) checks the session and origin itself.
+  app.route('/', agentRoutes(d));
   app.route('/api/care', careRoutes(d));
   app.route('/api/device', deviceRoutes(d));
   const speech = createSpeech(d);

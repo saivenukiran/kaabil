@@ -72,6 +72,15 @@ services:
       # (per paired phone, and for the whole server). The server's own defaults are 200 and 2000.
       SPEECH_MAX_CALLS_PER_DEVICE_PER_DAY: ${KAABIL_SPEECH_MAX_CALLS_PER_DEVICE_PER_DAY:-60}
       SPEECH_MAX_CALLS_PER_DAY: ${KAABIL_SPEECH_MAX_CALLS_PER_DAY:-300}
+      # Optional: the Sarvam voice agent phones the person (docs/api/agent.md). Empty token = off.
+      SARVAM_AGENT_TOOL_TOKEN: ${KAABIL_SARVAM_AGENT_TOOL_TOKEN:-}
+      SARVAM_AGENT_API_KEY: ${KAABIL_SARVAM_AGENT_API_KEY:-}
+      SARVAM_AGENT_ORG_ID: ${KAABIL_SARVAM_AGENT_ORG_ID:-}
+      SARVAM_AGENT_WORKSPACE_ID: ${KAABIL_SARVAM_AGENT_WORKSPACE_ID:-}
+      SARVAM_AGENT_APP_ID: ${KAABIL_SARVAM_AGENT_APP_ID:-}
+      SARVAM_AGENT_APP_VERSION: ${KAABIL_SARVAM_AGENT_APP_VERSION:-}
+      SARVAM_AGENT_CONNECTION_ID: ${KAABIL_SARVAM_AGENT_CONNECTION_ID:-}
+      SARVAM_AGENT_PHONE_NUMBER: ${KAABIL_SARVAM_AGENT_PHONE_NUMBER:-}
     volumes:
       - secrets:/secrets:ro
     depends_on:

@@ -10,6 +10,7 @@ How to talk to the Kaabil backend: who calls it, how they sign in, what the answ
 | [backend.md](backend.md) | How the backend is built, configured, run and tested |
 | [voice.md](voice.md) | Speech, the Yes/No word rules, custom voice, cloud voice |
 | [calls.md](calls.md) | Voice and video calls between the person and the family, and how to test them on two devices |
+| [agent.md](agent.md) | The Sarvam voice agent: it phones the person, and its tools call these endpoints |
 
 ## Who calls the API
 

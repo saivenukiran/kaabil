@@ -56,6 +56,14 @@ Start with the [guide](README.md) for conventions (errors, sign-in, live events)
 | POST | `/api/device/call` | device | Send a call message to the family |
 | GET | `/api/care/groups/:id/ice` | session | Which servers to use to connect a call (family) |
 | GET | `/api/device/ice` | device | Which servers to use to connect a call (phone) |
+| POST | `/api/care/groups/:id/agent-call` | session | Ask the voice agent to phone the person now about one dose |
+| GET | `/api/agent/today` | agent | Today's medicines, which doses are taken, and today's everyday reminders |
+| POST | `/api/agent/family-messages` | agent | The family's unread messages, to read aloud |
+| POST | `/api/agent/doses` | agent | Record the dose of this call (after a clear yes) |
+| POST | `/api/agent/snooze` | agent | Ring the person again in 10 minutes |
+| POST | `/api/agent/checkin` | agent | Tell the family how the person is (a check-in note) |
+| POST | `/api/agent/alerts` | agent | Tell the family: emergency, missed dose, unwell or a possible scam |
+| POST | `/api/agent/messages` | agent | Pass a message from the person to the family |
 | POST | `/api/dev/remind-now` | dev | Send a 'remind now' event to the group's phones |
 | GET | `/dev` | none | The plain test console (HTML) |
 
@@ -2442,6 +2450,371 @@ With the typed client (`@kaabil/contract`)
 
 ```ts
 client.device.iceServers()
+```
+
+## Voice agent: Sarvam phones the person, and its tools
+
+### `POST /api/care/groups/:id/agent-call`
+
+**Ask the voice agent to phone the person now about one dose**
+
+Who may call it: a signed-in family member (session cookie).
+
+Sarvam's voice agent rings the number given, reminds the person of this dose in their language, and can record it after a clear yes, snooze it, take a message or tell the family. The number is passed to Sarvam for this call and not stored by Kaabil. Needs the agent settings on the server (`SARVAM_AGENT_*`); without them the answer is 503 `not_set_up`. At most 3 calls in 10 minutes per care group.
+
+Path parameters
+
+| Name | Meaning |
+|---|---|
+| `id` | The care group id: from POST /api/care/groups or GET /api/care/me |
+
+Request body
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `medicineId` | string | yes | at least 1 character |
+| `time` | string | yes | matches `^([01]\d|2[0-3]):[0-5]\d$` |
+| `phoneNumber` | string | yes | matches `^\+[1-9]\d{7,14}$` |
+
+Example
+
+```json
+{
+  "medicineId": "MEDICINE_ID",
+  "time": "08:00",
+  "phoneNumber": "+910000000000"
+}
+```
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `attemptId` | string | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | There is no signed-in session |
+| 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
+| 400 | The body is not valid JSON or does not match the schema (unknown fields are refused) |
+| 400 | The medicine is not due at that time (`unknown_slot`) |
+| 429 | Called too often (`rate_limited`) |
+| 502 | Sarvam did not place the call (`call_failed`) |
+| 503 | The voice agent is not set up on this server (`not_set_up`) |
+| 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
+
+With curl
+
+```bash
+curl -s -X POST -b cookies.txt -H "Origin: $BASE" -H "Content-Type: application/json" -d '{"medicineId":"MEDICINE_ID","time":"08:00","phoneNumber":"+910000000000"}' "$BASE/api/care/groups/$GROUP_ID/agent-call"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.family.agentCall(groupId, medicineId, '08:00', '+910000000000')
+```
+
+### `GET /api/agent/today`
+
+**Today's medicines, which doses are taken, and today's everyday reminders**
+
+Who may call it: the Sarvam voice agent (`Authorization: Bearer <SARVAM_AGENT_TOOL_TOKEN>`), during a call Kaabil placed.
+
+The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. `thisDoseTaken` is true when the call's dose is already recorded, so the agent says so and never suggests another tablet. Reminders are those for every day and for today.
+
+Headers to send
+
+| Header | Value |
+|---|---|
+| `x-kaabil-call` | `$CALL_REF` |
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `thisDoseTaken` | boolean | yes |  |
+| `medicines` | array of object | yes |  |
+| `medicines[].name` | string | yes |  |
+| `medicines[].strength` | string | yes |  |
+| `medicines[].times` | array of string | yes |  |
+| `medicines[].takenAt` | array of string | yes |  |
+| `reminders` | array of object | yes |  |
+| `reminders[].title` | string | yes |  |
+| `reminders[].times` | array of string | yes |  |
+| `reminders[].note` | string | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The agent token is missing or wrong, or the voice agent is not set up on this server |
+| 403 | The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`) |
+
+With curl
+
+```bash
+curl -s -H "Authorization: Bearer $AGENT_TOOL_TOKEN" -H "x-kaabil-call: $CALL_REF" "$BASE/api/agent/today"
+```
+
+### `POST /api/agent/family-messages`
+
+**The family's unread messages, to read aloud**
+
+Who may call it: the Sarvam voice agent (`Authorization: Bearer <SARVAM_AGENT_TOOL_TOKEN>`), during a call Kaabil placed.
+
+The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. Oldest first. Returning them marks them read, as when the person opens them on the phone.
+
+Headers to send
+
+| Header | Value |
+|---|---|
+| `x-kaabil-call` | `$CALL_REF` |
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `messages` | array of object | yes |  |
+| `messages[].by` | string | yes |  |
+| `messages[].text` | string | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The agent token is missing or wrong, or the voice agent is not set up on this server |
+| 403 | The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`) |
+
+With curl
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $AGENT_TOOL_TOKEN" -H "x-kaabil-call: $CALL_REF" "$BASE/api/agent/family-messages"
+```
+
+### `POST /api/agent/doses`
+
+**Record the dose of this call (after a clear yes)**
+
+Who may call it: the Sarvam voice agent (`Authorization: Bearer <SARVAM_AGENT_TOOL_TOKEN>`), during a call Kaabil placed.
+
+The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. Saves the dose as taken by voice. A second call for the same slot changes nothing and answers `already_recorded`.
+
+Headers to send
+
+| Header | Value |
+|---|---|
+| `x-kaabil-call` | `$CALL_REF` |
+
+Success: **201**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `status` | one of "recorded", "already_recorded", "snoozed", "not_snoozed", "logged", "family_notified", "not_sent", "message_sent" | yes |  |
+| `nextInMinutes` | number | no |  |
+| `reason` | string | no |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The agent token is missing or wrong, or the voice agent is not set up on this server |
+| 403 | The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`) |
+
+With curl
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $AGENT_TOOL_TOKEN" -H "x-kaabil-call: $CALL_REF" "$BASE/api/agent/doses"
+```
+
+### `POST /api/agent/snooze`
+
+**Ring the person again in 10 minutes**
+
+Who may call it: the Sarvam voice agent (`Authorization: Bearer <SARVAM_AGENT_TOOL_TOKEN>`), during a call Kaabil placed.
+
+The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. At most 3 snoozes per dose; after that the answer is `not_snoozed` and the missed-dose check takes over. A server restart forgets a pending re-call.
+
+Headers to send
+
+| Header | Value |
+|---|---|
+| `x-kaabil-call` | `$CALL_REF` |
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `status` | one of "recorded", "already_recorded", "snoozed", "not_snoozed", "logged", "family_notified", "not_sent", "message_sent" | yes |  |
+| `nextInMinutes` | number | no |  |
+| `reason` | string | no |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The agent token is missing or wrong, or the voice agent is not set up on this server |
+| 403 | The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`) |
+
+With curl
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $AGENT_TOOL_TOKEN" -H "x-kaabil-call: $CALL_REF" "$BASE/api/agent/snooze"
+```
+
+### `POST /api/agent/checkin`
+
+**Tell the family how the person is (a check-in note)**
+
+Who may call it: the Sarvam voice agent (`Authorization: Bearer <SARVAM_AGENT_TOOL_TOKEN>`), during a call Kaabil placed.
+
+The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. The note appears in the family's conversation, from "Kaabil (phone call)".
+
+Headers to send
+
+| Header | Value |
+|---|---|
+| `x-kaabil-call` | `$CALL_REF` |
+
+Request body
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `note` | string | yes | 1 to 280 characters |
+
+Example
+
+```json
+{
+  "note": "Feeling fine, has had breakfast"
+}
+```
+
+Success: **201**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `status` | one of "recorded", "already_recorded", "snoozed", "not_snoozed", "logged", "family_notified", "not_sent", "message_sent" | yes |  |
+| `nextInMinutes` | number | no |  |
+| `reason` | string | no |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The agent token is missing or wrong, or the voice agent is not set up on this server |
+| 403 | The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`) |
+| 400 | The body is not valid JSON or does not match the schema (unknown fields are refused) |
+
+With curl
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $AGENT_TOOL_TOKEN" -H "x-kaabil-call: $CALL_REF" -H "Content-Type: application/json" -d '{"note":"Feeling fine, has had breakfast"}' "$BASE/api/agent/checkin"
+```
+
+### `POST /api/agent/alerts`
+
+**Tell the family: emergency, missed dose, unwell or a possible scam**
+
+Who may call it: the Sarvam voice agent (`Authorization: Bearer <SARVAM_AGENT_TOOL_TOKEN>`), during a call Kaabil placed.
+
+The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. `emergency` and `missed_dose` raise the same alerts as the phone (and need the same consent from the family; without it the answer is `not_sent`). `unwell` and `scam_alert` arrive as a message in the family's conversation.
+
+Headers to send
+
+| Header | Value |
+|---|---|
+| `x-kaabil-call` | `$CALL_REF` |
+
+Request body
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `reason` | one of "emergency", "missed_dose", "unwell", "scam_alert" | yes |  |
+| `note` | string | no | 1 to 280 characters |
+
+Example
+
+```json
+{
+  "reason": "unwell",
+  "note": "Says her knee hurts today"
+}
+```
+
+Success: **201**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `status` | one of "recorded", "already_recorded", "snoozed", "not_snoozed", "logged", "family_notified", "not_sent", "message_sent" | yes |  |
+| `nextInMinutes` | number | no |  |
+| `reason` | string | no |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The agent token is missing or wrong, or the voice agent is not set up on this server |
+| 403 | The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`) |
+| 400 | The body is not valid JSON or does not match the schema (unknown fields are refused) |
+
+With curl
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $AGENT_TOOL_TOKEN" -H "x-kaabil-call: $CALL_REF" -H "Content-Type: application/json" -d '{"reason":"unwell","note":"Says her knee hurts today"}' "$BASE/api/agent/alerts"
+```
+
+### `POST /api/agent/messages`
+
+**Pass a message from the person to the family**
+
+Who may call it: the Sarvam voice agent (`Authorization: Bearer <SARVAM_AGENT_TOOL_TOKEN>`), during a call Kaabil placed.
+
+The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot. Only after the agent read the message back and heard a clear yes. It appears in the conversation as from the person, by phone call.
+
+Headers to send
+
+| Header | Value |
+|---|---|
+| `x-kaabil-call` | `$CALL_REF` |
+
+Request body
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `text` | string | yes | 1 to 300 characters |
+
+Example
+
+```json
+{
+  "text": "Please bring my spectacles on Sunday"
+}
+```
+
+Success: **201**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `status` | one of "recorded", "already_recorded", "snoozed", "not_snoozed", "logged", "family_notified", "not_sent", "message_sent" | yes |  |
+| `nextInMinutes` | number | no |  |
+| `reason` | string | no |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | The agent token is missing or wrong, or the voice agent is not set up on this server |
+| 403 | The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`) |
+| 400 | The body is not valid JSON or does not match the schema (unknown fields are refused) |
+
+With curl
+
+```bash
+curl -s -X POST -H "Authorization: Bearer $AGENT_TOOL_TOKEN" -H "x-kaabil-call: $CALL_REF" -H "Content-Type: application/json" -d '{"text":"Please bring my spectacles on Sunday"}' "$BASE/api/agent/messages"
 ```
 
 ## Developer console (only when KAABIL_DEV_CONSOLE=1)

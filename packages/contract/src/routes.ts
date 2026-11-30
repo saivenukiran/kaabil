@@ -41,12 +41,20 @@ import {
   VoiceOverviewSchema,
   SttResultSchema,
   VoiceStatusSchema,
+  AgentCallInputSchema,
+  AgentCallResultSchema,
+  AgentCheckinSchema,
+  AgentFamilyMessagesSchema,
+  AgentTodaySchema,
+  AgentMessageSchema,
+  AgentNotifySchema,
+  AgentToolResultSchema,
 } from './schemas';
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-export type Area = 'system' | 'family' | 'phone' | 'live' | 'voice' | 'calls' | 'dev';
-/** none: anyone. session: a signed-in family member. device: the person's paired phone. dev: a family session, only when the console is on. */
-export type Auth = 'none' | 'session' | 'device' | 'dev';
+export type Area = 'system' | 'family' | 'phone' | 'live' | 'voice' | 'calls' | 'agent' | 'dev';
+/** none: anyone. session: a signed-in family member. device: the person's paired phone. agent: the Sarvam voice agent during a call Kaabil placed. dev: a family session, only when the console is on. */
+export type Auth = 'none' | 'session' | 'device' | 'agent' | 'dev';
 
 export interface RouteDoc {
   method: Method;
@@ -76,7 +84,11 @@ const E = {
   badOrigin: { status: 403, when: 'The request did not come from the app: the Origin header is not an allowed one' },
   tooBig: { status: 413, when: 'The body is larger than allowed' },
   readOnly: { status: 403, when: 'The caller is a viewer in this group: viewers only read (code `read_only`)' },
+  badAgent: { status: 401, when: 'The agent token is missing or wrong, or the voice agent is not set up on this server' },
+  badCall: { status: 403, when: 'The `x-kaabil-call` reference is missing, altered or more than 30 minutes old (`bad_call`)' },
 } as const;
+const CALL_HEADER = { 'x-kaabil-call': '$CALL_REF' };
+const AGENT_NOTE = 'The Sarvam voice agent calls this as a tool during a phone call that Kaabil placed. It sends the agent token and the call reference it was given at the start of the call; the reference fixes the person, the medicine and the dose slot.';
 
 const GROUP = { id: 'The care group id: from POST /api/care/groups or GET /api/care/me' };
 const OK = z.object({ ok: z.literal(true) }).strict();
@@ -368,6 +380,54 @@ export const ROUTES: RouteDoc[] = [
     response: { schema: IceServersSchema }, status: 200, errors: [E.badToken],
   },
 
+  // ---- the Sarvam voice agent
+  {
+    method: 'POST', path: '/api/care/groups/:id/agent-call', area: 'agent', auth: 'session', summary: 'Ask the voice agent to phone the person now about one dose',
+    description: 'Sarvam\'s voice agent rings the number given, reminds the person of this dose in their language, and can record it after a clear yes, snooze it, take a message or tell the family. The number is passed to Sarvam for this call and not stored by Kaabil. Needs the agent settings on the server (`SARVAM_AGENT_*`); without them the answer is 503 `not_set_up`. At most 3 calls in 10 minutes per care group.',
+    params: GROUP,
+    request: { schema: AgentCallInputSchema, example: { medicineId: 'MEDICINE_ID', time: '08:00', phoneNumber: '+910000000000' } },
+    response: { schema: AgentCallResultSchema }, status: 200,
+    errors: [E.noSession, E.notYours, E.badBody, { status: 400, when: 'The medicine is not due at that time (`unknown_slot`)' }, { status: 429, when: 'Called too often (`rate_limited`)' }, { status: 502, when: 'Sarvam did not place the call (`call_failed`)' }, { status: 503, when: 'The voice agent is not set up on this server (`not_set_up`)' }, E.badOrigin],
+  },
+  {
+    method: 'GET', path: '/api/agent/today', area: 'agent', auth: 'agent', summary: "Today's medicines, which doses are taken, and today's everyday reminders",
+    description: `${AGENT_NOTE} \`thisDoseTaken\` is true when the call's dose is already recorded, so the agent says so and never suggests another tablet. Reminders are those for every day and for today.`,
+    headers: CALL_HEADER, response: { schema: AgentTodaySchema }, status: 200, errors: [E.badAgent, E.badCall],
+  },
+  {
+    method: 'POST', path: '/api/agent/family-messages', area: 'agent', auth: 'agent', summary: "The family's unread messages, to read aloud",
+    description: `${AGENT_NOTE} Oldest first. Returning them marks them read, as when the person opens them on the phone.`,
+    headers: CALL_HEADER, response: { schema: AgentFamilyMessagesSchema }, status: 200, errors: [E.badAgent, E.badCall],
+  },
+  {
+    method: 'POST', path: '/api/agent/doses', area: 'agent', auth: 'agent', summary: 'Record the dose of this call (after a clear yes)',
+    description: `${AGENT_NOTE} Saves the dose as taken by voice. A second call for the same slot changes nothing and answers \`already_recorded\`.`,
+    headers: CALL_HEADER, response: { schema: AgentToolResultSchema }, status: 201, errors: [E.badAgent, E.badCall],
+  },
+  {
+    method: 'POST', path: '/api/agent/snooze', area: 'agent', auth: 'agent', summary: 'Ring the person again in 10 minutes',
+    description: `${AGENT_NOTE} At most 3 snoozes per dose; after that the answer is \`not_snoozed\` and the missed-dose check takes over. A server restart forgets a pending re-call.`,
+    headers: CALL_HEADER, response: { schema: AgentToolResultSchema }, status: 200, errors: [E.badAgent, E.badCall],
+  },
+  {
+    method: 'POST', path: '/api/agent/checkin', area: 'agent', auth: 'agent', summary: 'Tell the family how the person is (a check-in note)',
+    description: `${AGENT_NOTE} The note appears in the family's conversation, from "Kaabil (phone call)".`,
+    headers: CALL_HEADER, request: { schema: AgentCheckinSchema, example: { note: 'Feeling fine, has had breakfast' } },
+    response: { schema: AgentToolResultSchema }, status: 201, errors: [E.badAgent, E.badCall, E.badBody],
+  },
+  {
+    method: 'POST', path: '/api/agent/alerts', area: 'agent', auth: 'agent', summary: 'Tell the family: emergency, missed dose, unwell or a possible scam',
+    description: `${AGENT_NOTE} \`emergency\` and \`missed_dose\` raise the same alerts as the phone (and need the same consent from the family; without it the answer is \`not_sent\`). \`unwell\` and \`scam_alert\` arrive as a message in the family's conversation.`,
+    headers: CALL_HEADER, request: { schema: AgentNotifySchema, example: { reason: 'unwell', note: 'Says her knee hurts today' } },
+    response: { schema: AgentToolResultSchema }, status: 201, errors: [E.badAgent, E.badCall, E.badBody],
+  },
+  {
+    method: 'POST', path: '/api/agent/messages', area: 'agent', auth: 'agent', summary: 'Pass a message from the person to the family',
+    description: `${AGENT_NOTE} Only after the agent read the message back and heard a clear yes. It appears in the conversation as from the person, by phone call.`,
+    headers: CALL_HEADER, request: { schema: AgentMessageSchema, example: { text: 'Please bring my spectacles on Sunday' } },
+    response: { schema: AgentToolResultSchema }, status: 201, errors: [E.badAgent, E.badCall, E.badBody],
+  },
+
   // ---- developer console (only when KAABIL_DEV_CONSOLE=1)
   {
     method: 'POST', path: '/api/dev/remind-now', area: 'dev', auth: 'dev', summary: "Send a 'remind now' event to the group's phones",
@@ -446,6 +506,7 @@ export const CLIENT_CALLS: Record<string, string> = {
   'GET /api/device/reminders': 'client.device.reminders()',
   'POST /api/device/reminders/:rid/mark': "client.device.markReminder(reminderId, { day, time, status: 'done' })",
   'GET /api/device/events': 'client.device.events({ onEvent })',
+  'POST /api/care/groups/:id/agent-call': "client.family.agentCall(groupId, medicineId, '08:00', '+910000000000')",
   'POST /api/care/groups/:id/call': "client.family.sendCallSignal(groupId, { kind: 'ring', callId, from: 'family', withVideo: false })",
   'POST /api/device/call': "client.device.sendCallSignal({ kind: 'accept', callId, from: 'person' })",
   'GET /api/care/groups/:id/ice': 'client.family.iceServers(groupId)',
