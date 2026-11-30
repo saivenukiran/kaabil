@@ -38,6 +38,8 @@ known gap, listed here so it is fixed and not forgotten.
 | Family: setup | choices, Next, Back | name, address, medicine line | microphone on those three fields | no voice for "Next"; numbers not dictated |
 | Family: dashboard | acknowledge, add, remove | medicine line, name, address | microphone on those fields | acknowledging an alert has no voice |
 | Settings | switches, themes | emergency card and contacts | microphone on name, relation, allergies, conditions | phone numbers and age are typed |
+| Messages (both sides) | quick replies, Send, "seen" | typed message | microphone on the box | the person cannot yet hear a message read aloud |
+| Weekly report (family) | open, print or save as PDF | none needed | none | reading it aloud is not built |
 | Account | sign-in and create account buttons | email, password, code | microphone on the name only | by design: no voice for passwords or codes |
 
 Microphones in text fields use the browser's own speech engine in the app's current language. What they hear only fills the
