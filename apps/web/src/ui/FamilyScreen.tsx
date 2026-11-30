@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { DictateInput } from './Dictate';
+import { StripSoon } from './StripSoon';
 import { acknowledge, type AlertKind, type AppState, atTimeOfDay, fmtTime, isValidTime, jumpTo, type ParsedMedicine, parseMedicineLine, removeMedicine, saveMedicine, setPerson, slotId } from '@kaabil/core';
 import { update, useAppState } from '../store';
 import * as cloud from '../cloud';
@@ -9,7 +11,14 @@ const ALERT_TEXT: Record<AlertKind, { eyebrow: string; title: string }> = {
   missed_dose: { eyebrow: 'Missed dose', title: 'No answer after two reminders' },
   double_dose: { eyebrow: 'Double dose flagged', title: 'Claimed again, not logged' },
   emergency: { eyebrow: 'Emergency', title: 'Emergency phrase or SOS' },
+  medicine_added: { eyebrow: 'Medicine added', title: 'Added or changed from the person\x27s own phone' },
 };
+
+/** "Savitri added Aspirin 75": the medicine is looked up in the plan; if the family has removed it since, the generic words stay. */
+function addedTitle(state: AppState, medicineId: string | undefined, who: string): string {
+  const m = state.medicines.find((x) => x.id === medicineId);
+  return m ? `${who} added or changed ${m.name} ${m.strength}` : ALERT_TEXT.medicine_added.title;
+}
 
 type Slot = { word: string; tone: 'ok' | 'danger' | '' };
 
@@ -76,14 +85,15 @@ function Setup({ state }: { state: AppState }) {
 
   return (
     <div className="card" id="medicines">
-      <h3>Medicines and how Kaabil addresses the person</h3>
+      <h3>Medicines</h3>
+      <p className="small muted">Add a medicine by typing it, or tap the microphone and say it. {state.person.name || 'The person'} can add one from their own screen too, and it shows up here.</p>
       <div className="row">
-        <label>Name <input value={state.person.name} onChange={(e) => (online ? cloud.updateGroup({ personName: e.target.value }) : update((s) => setPerson(s, { name: e.target.value })))} /></label>
-        <label>How Kaabil addresses the person <input value={state.person.address} lang={state.lang} onChange={(e) => (online ? cloud.updateGroup({ address: e.target.value }) : update((s) => setPerson(s, { address: e.target.value })))} /></label>
+        <label>Name <DictateInput value={state.person.name} autoComplete="off" onChange={(e) => (online ? cloud.updateGroup({ personName: e.target.value }) : update((s) => setPerson(s, { name: e.target.value })))} onText={(v) => (online ? cloud.updateGroup({ personName: v }) : update((s) => setPerson(s, { name: v })))} /></label>
+        <label>How Kaabil addresses the person <DictateInput value={state.person.address} lang={state.lang} autoComplete="off" onChange={(e) => (online ? cloud.updateGroup({ address: e.target.value }) : update((s) => setPerson(s, { address: e.target.value })))} onText={(v) => (online ? cloud.updateGroup({ address: v }) : update((s) => setPerson(s, { address: v })))} /></label>
       </div>
-      <label htmlFor="med">Type or dictate a medicine (for example “Metformin 500, 1-0-1”)</label>
+      <label htmlFor="med">Add a medicine: type it, or tap the microphone and say it (for example “Metformin 500, 1-0-1”)</label>
       <div className="typed">
-        <input id="med" value={line} maxLength={120} onChange={(e) => setLine(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && read()} placeholder="Metformin 500, 1-0-1" />
+        <DictateInput id="med" value={line} maxLength={120} autoComplete="off" onChange={(e) => setLine(e.target.value)} onText={(v) => setLine(v)} onKeyDown={(e) => e.key === 'Enter' && read()} placeholder="Metformin 500, 1-0-1" />
         <button type="button" onClick={read}>Read it</button>
       </div>
       {error && <p className="notice" role="alert">{error}</p>}
@@ -110,6 +120,7 @@ function Setup({ state }: { state: AppState }) {
         ))}
         {state.medicines.length === 0 && <li className="muted">No medicines yet.</li>}
       </ul>
+      <StripSoon />
     </div>
   );
 }
@@ -173,7 +184,7 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount 
           {[...state.alerts].reverse().map((a) => (
             <div key={a.id} className={`alert-item ${a.acknowledged ? 'done' : ''}`}>
               <p className="eyebrow">{ALERT_TEXT[a.kind].eyebrow} · {fmtTime(a.atMs)}{a.acknowledged ? ' · acknowledged' : ''}</p>
-              <b>{ALERT_TEXT[a.kind].title}</b>
+              <b>{a.kind === 'medicine_added' ? addedTitle(state, a.medicineId, name) : ALERT_TEXT[a.kind].title}</b>
               <p className="small muted">In-app: {a.delivery.inApp} · Push: {a.delivery.push}</p>
               {!a.acknowledged && !readOnly && <div style={{ marginTop: 8 }}><button type="button" className="mini" onClick={() => ack(a.id)}>Acknowledge</button></div>}
             </div>

@@ -4,6 +4,7 @@ import type { PairingCode } from '@kaabil/contract';
 import * as cloud from '../cloud';
 import { useAppState } from '../store';
 import { Btn } from './parts';
+import { DictateInput } from './Dictate';
 import { InviteCard, People, YourAccount } from './AccountParts';
 
 /** Sign in as family, pick the care group, make a pairing code, or make this browser her phone. */
@@ -43,7 +44,7 @@ export function AccountScreen({ openFamily, openPerson }: { openFamily: () => vo
                   <button type="button" role="radio" aria-checked={mode === 'in'} className={`pill-btn ${mode === 'in' ? 'active' : ''}`} onClick={() => setMode('in')}>Sign in</button>
                   <button type="button" role="radio" aria-checked={mode === 'up'} className={`pill-btn ${mode === 'up' ? 'active' : ''}`} onClick={() => setMode('up')}>Create account</button>
                 </div>
-                {mode === 'up' && <label>Your name <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required /></label>}
+                {mode === 'up' && <label>Your name <DictateInput value={name} onChange={(e) => setName(e.target.value)} onText={(v) => setName(v)} autoComplete="name" required /></label>}
                 <label>Email <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required /></label>
                 <label>Password {mode === 'up' && <span className="small muted">(at least 10 characters)</span>}
                   <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} minLength={mode === 'up' ? 10 : undefined} required />

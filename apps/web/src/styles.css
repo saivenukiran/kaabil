@@ -379,7 +379,6 @@ button.landing-link { background: none; border: 0; padding: 0; font: inherit; fo
 .landing-end { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .landing-end .landing-h2 { margin-bottom: 8px; }
 .landing-end-btn { width: 100%; max-width: 360px; }
-.landing-foot { max-width: 1120px; margin: 0 auto; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: var(--t-caption); }
 
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .landing-copy > * { animation: rise .6s cubic-bezier(.2, .8, .2, 1) both; }
@@ -416,7 +415,6 @@ button.landing-link { background: none; border: 0; padding: 0; font: inherit; fo
   .landing-bento li:nth-child(4) { order: 0; grid-column: 1 / span 2; grid-row: 2; }
   .landing-bento li:nth-child(3) { grid-column: 3 / span 4; grid-row: 2; }
   .landing-trust { padding: 44px 48px; }
-  .landing-foot { padding-inline: 32px; }
 }
 
 /* ---------- Refresh: setup is a focused flow on a phone ---------- */
@@ -427,4 +425,118 @@ button.landing-link { background: none; border: 0; padding: 0; font: inherit; fo
   .app:has(.onboard) .tabbar, .app:has(.onboard) .more-sheet { display: none; }
   .app:has(.onboard) { padding-bottom: 24px; }
   .app:has(.onboard) .dock { bottom: 0; }
+}
+
+/* ---------- Refresh: speaking instead of typing ---------- */
+.mic-wrap { position: relative; display: block; }
+.mic-wrap > input { padding-right: 58px; }
+.typed .mic-wrap { flex: 1; min-width: 0; }
+.mic { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--lilac); color: var(--ink); cursor: pointer; transition: background 160ms, color 160ms, transform 160ms; }
+.mic:hover:not(:disabled) { background: var(--peach); }
+.mic:active:not(:disabled) { transform: translateY(-50%) scale(.92); }
+.mic:disabled { opacity: .45; cursor: not-allowed; }
+.mic[data-state='listening'] { background: var(--danger-solid); color: #fff; animation: mic-pulse 1.2s ease-out infinite; }
+.mic-note { display: block; margin-top: 4px; font-size: var(--t-caption); color: var(--muted); }
+@keyframes mic-pulse { 0% { box-shadow: 0 0 0 0 rgba(215, 38, 61, .5); } 100% { box-shadow: 0 0 0 14px rgba(215, 38, 61, 0); } }
+
+/* ---------- Refresh: adding medicines ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 6px; }
+.chips .chip { background: var(--surface); cursor: pointer; transition: background 160ms, transform 160ms; }
+.chips .chip:hover { background: var(--lilac); }
+.chips .chip:active { transform: scale(.96); }
+.med-saved { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.med-saved > span { min-width: 0; overflow-wrap: anywhere; }
+.strip-soon { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; margin-bottom: 0; }
+.strip-icon { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 16px; background: var(--surface); color: var(--ink); border: 1px dashed var(--outline); }
+.strip-text { flex: 1; min-width: 180px; display: flex; flex-direction: column; }
+.strip-text b { font-size: var(--t-small); }
+.strip-text span { font-size: var(--t-caption); color: var(--muted); }
+.card.share .btn { margin-top: 10px; }
+
+/* ---------- Landing: sign in ---------- */
+.landing-signin { background: none; border: 0; padding: 10px 12px; min-height: 44px; border-radius: 999px; font: inherit; font-size: var(--t-small); font-weight: 600; color: var(--ink); cursor: pointer; }
+.landing-signin:hover { background: var(--lilac); }
+.landing-cta .btn + .btn { margin-top: 8px; }
+.landing-end-btn .btn + .btn { margin-top: 8px; }
+
+/* ---------- Motion: quick, calm and optional (the reduced-motion rule at the top switches all of it off) ---------- */
+/* In-app transitions only fade: nothing moves under a finger or a test's tap. (The landing page, where nothing is tapped while it plays, slides: see ise.) */
+@keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes attn { 0%, 100% { box-shadow: var(--shadow-1); } 40% { box-shadow: 0 0 0 5px rgba(215, 38, 61, .22), var(--shadow-1); } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+main.view { animation: view-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+.step-in { display: flex; flex-direction: column; gap: 14px; animation: view-in .26s cubic-bezier(.2, .8, .2, 1) both; }
+.step-in > * { animation: view-in .34s cubic-bezier(.2, .8, .2, 1) both; }
+.step-in > :nth-child(2) { animation-delay: .04s; }
+.step-in > :nth-child(3) { animation-delay: .08s; }
+.step-in > :nth-child(4) { animation-delay: .12s; }
+.step-in > :nth-child(5) { animation-delay: .16s; }
+.step-in > :nth-child(n+6) { animation-delay: .2s; }
+.family-grid .card, main.view > section > .card { animation: view-in .34s cubic-bezier(.2, .8, .2, 1) both; }
+.family-grid .card:nth-child(2), main.view > section > .card:nth-child(2) { animation-delay: .05s; }
+.family-grid .card:nth-child(3), main.view > section > .card:nth-child(3) { animation-delay: .1s; }
+.family-grid .card:nth-child(n+4), main.view > section > .card:nth-child(n+4) { animation-delay: .14s; }
+.choice { transition: background 180ms, border-color 180ms, transform 160ms; }
+.choice:active { transform: scale(.985); }
+.choice[aria-pressed='true'] .mark, .choice[aria-checked='true'] .mark { animation: pop .28s ease-out; }
+.stepper i { transition: background 300ms, border-color 300ms; }
+.chip.ok, .chip.danger, .tag.accent { animation: pop .3s ease-out; }
+.card.danger { animation: attn 1.4s ease-out 1; }
+.tabbar button:active, .pill-btn:active { transform: scale(.95); }
+.tabbar svg { transition: transform 200ms cubic-bezier(.2, .8, .2, 1); }
+.tabbar button[aria-current='page'] svg { transform: translateY(-1px) scale(1.08); }
+.dose-row { transition: background 300ms; }
+
+/* The landing page reveals each section as it scrolls into view, where the browser supports it (otherwise it is simply there). */
+@supports (animation-timeline: view()) {
+  .landing section:not(.landing-hero) { animation: view-in linear both; animation-timeline: view(); animation-range: entry 0% entry 30%; }
+}
+
+/* The setup's bottom buttons: Back is the small one, so the main button's words stay on one line. */
+.onboard .dock .btn-row > .btn.outline { flex: 0 0 30%; min-width: 92px; }
+.onboard .dock .btn-row > .btn.ink { flex: 1 1 0; min-width: 0; }
+.onboard .dock .btn b { font-size: 22px; white-space: nowrap; }
+.onboard .dock .btn span { text-align: center; }
+
+/* ---------- Refresh: round mic inside the typed rows, and the person's add-a-medicine section ---------- */
+.typed .mic { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--lilac); }
+.typed .mic[data-state='listening'] { background: var(--danger-solid); }
+.med-line { display: flex; gap: 10px; }
+.med-line .mic-wrap { flex: 1; min-width: 0; }
+.med-line > button { flex: none; border: 1.5px solid var(--outline); border-radius: 14px; background: var(--lavender); padding: 0 18px; font-weight: 700; min-height: 48px; color: var(--ink); }
+.add-med { border: 1px solid var(--p-line, var(--line-soft)); border-radius: var(--radius); background: var(--p-surface, var(--surface)); box-shadow: var(--shadow-1); }
+.add-med summary { cursor: pointer; list-style: none; min-height: 56px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; font-family: var(--display); font-weight: 800; font-size: 20px; }
+.add-med summary::-webkit-details-marker { display: none; }
+.add-med summary::after { content: '+'; font-size: 26px; line-height: 1; transition: transform 200ms; }
+.add-med[open] summary::after { transform: rotate(45deg); }
+.add-med-body { display: flex; flex-direction: column; gap: 10px; padding: 0 16px 16px; animation: view-in .25s cubic-bezier(.2, .8, .2, 1) both; }
+.add-med .btn { width: 100%; }
+
+/* Anything scrolled into view (a tap, the Tab key) stops clear of the sticky top bar above and the sticky buttons below. */
+html { scroll-padding-top: 132px; scroll-padding-bottom: 220px; }
+
+/* ---------- The brand is a link home, and every page ends with the footer ---------- */
+a.brand { text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+a.brand:hover { opacity: .8; }
+.site-foot { margin-top: 48px; padding: 36px 16px 28px; background: var(--ink); color: #fff; }
+.site-foot-grid { max-width: 1120px; margin: 0 auto; display: grid; gap: 28px; grid-template-columns: 1fr; }
+.site-foot a { color: #fff; text-underline-offset: 3px; }
+.site-foot p { max-width: 36em; font-size: var(--t-small); color: #cfd6e4; }
+.site-foot-brand { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--display); font-weight: 800; font-size: 28px; letter-spacing: -0.5px; text-decoration: none; }
+.site-foot p.site-foot-fine { margin-top: 8px; font-size: var(--t-caption); }
+.site-foot p.site-foot-title { margin-bottom: 10px; color: #fff; font-weight: 700; font-size: var(--t-label); letter-spacing: 1.4px; text-transform: uppercase; }
+.site-foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.site-foot-team li { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 16px; background: rgba(255, 255, 255, .04); }
+.site-foot-team b { font-size: var(--t-small); }
+.site-foot-team span { color: #cfd6e4; font-size: var(--t-caption); }
+.site-foot-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.site-foot-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, .32); border-radius: 999px; text-decoration: none; font-weight: 600; font-size: var(--t-caption); transition: background 160ms; }
+.site-foot-links a:hover { background: rgba(255, 255, 255, .14); }
+.site-foot-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.site-foot-legal { max-width: 1120px; margin: 24px auto 0; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .16); font-size: var(--t-caption); color: #cfd6e4; }
+@media (min-width: 900px) {
+  .site-foot { padding: 48px 32px 32px; }
+  .site-foot-grid { grid-template-columns: 1.3fr 1.2fr .8fr; gap: 48px; }
 }

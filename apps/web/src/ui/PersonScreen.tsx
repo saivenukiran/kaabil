@@ -5,6 +5,7 @@ import { personTheme, telHref, useExtras } from '../extras';
 import { useVoiceLoop } from './useVoiceLoop';
 import { useCloud } from '../cloud';
 import { Btn, Mascot, MedPhoto, PhoneIcon } from './parts';
+import { PersonAddMedicine } from './PersonAddMedicine';
 
 /**
  * The person's screen. One job at a time: start, then the current sentence and its answers,
@@ -159,6 +160,7 @@ export function PersonScreen() {
             </div>
           </label>
         )}
+        <PersonAddMedicine paired={paired} />
         <p className="disclaimer">{ui(state.lang, 'disclaimer')}</p>
       </div>
       {/* A direct child of the section, so sticky can lift it over the whole screen. */}

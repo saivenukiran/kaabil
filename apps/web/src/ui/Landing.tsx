@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Btn, Mascot } from './parts';
+import { SiteFooter } from './SiteFooter';
 
 /** Small line icons, drawn here so the page needs no icon font and no extra request. */
 function Glyph({ children }: { children: ReactNode }) {
@@ -24,19 +25,20 @@ const DOES: { title: string; text: string; icon: ReactNode; big?: boolean }[] = 
 ];
 
 /** The first page. "Try Kaabil" goes to the same setup the app always had; for someone who has set up, "Open Kaabil" continues where they left off. */
-export function Landing({ returning, onTry, onOpen }: { returning: boolean; onTry: () => void; onOpen: () => void }) {
+export function Landing({ returning, onTry, onOpen, onAccount }: { returning: boolean; onTry: () => void; onOpen: () => void; onAccount: () => void }) {
   const go = returning ? onOpen : onTry;
   const label = returning ? 'Open Kaabil' : 'Try Kaabil';
-  const sub = returning ? 'Continue where you left off' : 'Set up in about 5 minutes';
+  const sub = returning ? 'Continue where you left off' : 'No account needed. About 5 minutes';
   return (
     <div className="landing">
       <header className="landing-top">
-        <span className="brand">kaabil</span>
+        <a className="brand" href="#welcome" title="Back to the top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>kaabil</a>
         <nav className="landing-nav" aria-label="On this page">
           <a href="#how">How it works</a>
           <a href="#does">What it does</a>
           <a href="#safety">Safety</a>
         </nav>
+        <button type="button" className="landing-signin" onClick={onAccount}>Sign in</button>
         <button type="button" className="pill-btn active" onClick={go}>{label}</button>
       </header>
 
@@ -49,6 +51,7 @@ export function Landing({ returning, onTry, onOpen }: { returning: boolean; onTr
             <p className="landing-te" lang="te">మాట్లాడితే చాలు. మందు సమయం గుర్తు చేస్తుంది, కుటుంబానికి తెలియజేస్తుంది.</p>
             <div className="landing-cta">
               <Btn label={label} sub={sub} tone="ink" onClick={go} />
+              <Btn label="Create an account or sign in" sub="Share with your family and unlock every feature" tone="outline" onClick={onAccount} />
               {returning && <button type="button" className="landing-link" onClick={onTry}>Start setup again</button>}
               <a className="landing-link" href="#how">See how it works</a>
             </div>
@@ -116,11 +119,11 @@ export function Landing({ returning, onTry, onOpen }: { returning: boolean; onTr
         <section className="landing-end" aria-label="Get started">
           <Mascot size={96} />
           <h2 className="landing-h2">Ready when your family is</h2>
-          <div className="landing-end-btn"><Btn label={label} sub={sub} tone="ink" onClick={go} /></div>
+          <div className="landing-end-btn"><Btn label={label} sub={sub} tone="ink" onClick={go} /><Btn label="Create an account or sign in" sub="Share with your family and unlock every feature" tone="outline" onClick={onAccount} /></div>
         </section>
       </main>
 
-      <footer className="landing-foot"><span>Kaabil Hain Hum</span><span>A prototype. Fictional data only.</span></footer>
+      <SiteFooter />
     </div>
   );
 }
