@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DictateInput } from './Dictate';
 import { MessagesPanel } from './MessagesPanel';
 import { StartChecklist } from './StartChecklist';
+import { FamilySubNav } from './SubNav';
 import { StripSoon } from './StripSoon';
 import { acknowledge, type AlertKind, type AppState, atTimeOfDay, fmtTime, isValidTime, jumpTo, type ParsedMedicine, parseMedicineLine, removeMedicine, saveMedicine, setPerson, slotId } from '@kaabil/core';
 import { update, useAppState } from '../store';
@@ -127,7 +128,7 @@ function Setup({ state }: { state: AppState }) {
   );
 }
 
-export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount, openReport }: { openPerson?: () => void; openSettings?: () => void; openVoice?: () => void; openAccount?: () => void; openReport?: () => void }) {
+export function FamilyScreen({ part = '', openPerson, openSettings, openVoice, openAccount, openReport }: { part?: string; openPerson?: () => void; openSettings?: () => void; openVoice?: () => void; openAccount?: () => void; openReport?: () => void }) {
   const local = useAppState();
   const link = cloud.useCloud();
   const view = cloud.familyView(link);
@@ -144,7 +145,7 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount,
   const next = slots.find((x) => atTimeOfDay(state.clockMs, x.t) > state.clockMs);
 
   return (
-    <section className="family" aria-label="Family dashboard">
+    <section className="family" aria-label="Family dashboard" data-sub={part}>
       <div className="dash-head">
         <div style={{ flex: 1 }}>
           <p className="eyebrow">{state.person.name ? `${name} · today` : 'Today'}</p>
@@ -160,9 +161,11 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount,
       </p>
       {link.error && <p className="notice" role="alert">{link.error}</p>}
 
-      <StartChecklist state={state} link={link} />
+      <FamilySubNav part={part} />
 
-      <div className="stats">
+      <div data-part="today"><StartChecklist state={state} link={link} /></div>
+
+      <div className="stats" data-part="today">
         <div className="stat"><span>Today</span><b>{answered} of {slots.length}</b><span>{due > answered ? `${due - answered} not answered` : 'answered'}</span></div>
         <div className="stat"><span>Next</span><b>{next ? next.t : '—'}</b><span>{next ? next.m.name : 'none left today'}</span></div>
         <div className={`stat ${openAlerts.length ? 'alert' : ''}`}><span>Alerts</span><b>{openAlerts.length ? `${openAlerts.length} new` : 'None'}</b><span>{openAlerts[0] ? ALERT_TEXT[openAlerts[0].kind].eyebrow.toLowerCase() : 'all seen'}</span></div>
@@ -170,6 +173,7 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount,
 
       <div className="family-grid">
         <div>
+          <div data-part="today">
           <div className="section-head"><p className="lbl">Doses today</p></div>
           {slots.length === 0 && <div className="card muted">No doses scheduled today. Add a medicine below.</div>}
           {slots.map(({ m, t, s }) => (
@@ -194,6 +198,9 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount,
             </div>
           ))}
 
+          </div>
+
+          <div data-part="week" id="week">
           <div className="section-head"><p className="lbl">Today, what happened</p></div>
           <div className="card">
             {state.transcripts.slice(-10).map((t, i) => (
@@ -201,11 +208,13 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount,
             ))}
             {state.transcripts.length === 0 && <p className="muted small">{view ? 'What the person says stays on their phone. Doses and alerts come here.' : 'Nothing yet. Text only; audio is never stored.'}</p>}
           </div>
+          </div>
         </div>
 
         <div>
-          <div id="messages"><MessagesPanel side="family" other={name} /></div>
+          <div id="messages" data-part="messages"><MessagesPanel side="family" other={name} /></div>
 
+          <div data-part="week">
           <div className="section-head"><p className="lbl">Last 7 days</p>{openReport && <button type="button" className="mini" onClick={openReport}>Weekly report</button>}</div>
           {state.medicines.length > 0 ? <Week state={state} /> : <div className="card muted">No medicines yet.</div>}
 
@@ -219,7 +228,9 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount,
               {extras.needs.map((n) => <span key={n} className="chip">{NEED_TEXT[n].title}</span>)}
             </div>
           </div>
+          </div>
 
+          <div data-part="today">
           <div className="section-head"><p className="lbl">Do next</p></div>
           <div className="tiles">
             {view
@@ -227,12 +238,15 @@ export function FamilyScreen({ openPerson, openSettings, openVoice, openAccount,
               : next && <button type="button" className="tile" onClick={() => { update((s) => jumpTo(s, next.t)); openPerson?.(); }}><b>Test a reminder</b><span>Jump to {next.t} and see the person’s screen</span></button>}
             {openSettings && <button type="button" className="tile" onClick={openSettings}><b>Emergency card</b><span>{extras.card.bloodGroup ? 'Filled in' : 'Blood group missing'}</span></button>}
             {openVoice && <button type="button" className="tile" onClick={openVoice}><b>Voice check</b><span>Hear what the person hears</span></button>}
-            {!readOnly && <a className="tile" href="#medicines" style={{ color: 'inherit', textDecoration: 'none' }}><b>+ Add a medicine</b><span>Type it the way the doctor wrote it</span></a>}
+            {!readOnly && <a className="tile" href="/family/medicines" style={{ color: 'inherit', textDecoration: 'none' }}><b>+ Add a medicine</b><span>Type it the way the doctor wrote it</span></a>}
+          </div>
           </div>
 
+          <div data-part="medicines">
           {readOnly
             ? <p className="card muted" style={{ marginTop: 16 }}>You can see this care group but not change it. Its owner can make you a member.</p>
             : <div style={{ marginTop: 16 }}><Setup state={state} /></div>}
+          </div>
         </div>
       </div>
     </section>

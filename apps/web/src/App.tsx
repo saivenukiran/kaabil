@@ -16,7 +16,7 @@ import { isPairedDevice, useCloud } from './cloud';
 import { Icon } from './ui/parts';
 import { resetDemo, update, useAppState } from './store';
 import { resetExtras, updateExtras, useExtras } from './extras';
-import { currentTab, normalizeLocation, PATHS, pushTab, tabFromLegacyHash, tabFromPath, type Tab } from './routes';
+import { currentPart, currentTab, normalizeLocation, partFromPath, PATHS, pushTab, tabFromLegacyHash, tabFromPath, type Tab } from './routes';
 
 // An old-style #family link becomes /family before anything is shown.
 normalizeLocation();
@@ -43,11 +43,17 @@ export function App() {
   const extras = useExtras();
   const link = useCloud();
   const [tab, setTab] = useState<Tab>(() => currentTab() ?? (isPairedDevice() ? 'person' : 'welcome'));
+  const [part, setPart] = useState(currentPart);
+  const [navKey, setNavKey] = useState(0); // counts moves made by tapping a tab or a link, so each one can start at the top
   const [moreOpen, setMoreOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false); // the "More" menu in the top bar (wide screens)
   const familyUnread = useThread('family').unread;
-  const go = (t: Tab, replace = false) => {
-    pushTab(t, replace); // a new history entry, so the Back button returns here
+  const go = (t: Tab, replace = false, p = '') => {
+    pushTab(t, replace, p); // a new history entry, so the Back button returns here
     setTab(t);
+    setPart(p);
+    setNavKey((k) => k + 1);
+    setMenuOpen(false);
     setMoreOpen(false);
     window.scrollTo({ top: 0 });
   };
@@ -55,6 +61,7 @@ export function App() {
     // Back and Forward: show the view the address now names (the browser puts the scroll position back itself).
     const onPop = () => {
       setTab(currentTab() ?? (isPairedDevice() ? 'person' : 'welcome'));
+      setPart(currentPart());
       setMoreOpen(false);
     };
     // Someone sets an old-style hash on a page that is already open: turn it into the path and show that view.
@@ -63,12 +70,14 @@ export function App() {
       if (!t) return;
       normalizeLocation(); // #family becomes /family (and #invite/<id> becomes /invite/<id>)
       setTab(t);
+      setPart('');
       setMoreOpen(false);
       window.scrollTo({ top: 0 });
     };
     // A link to another view (the brand, the footer, a guide card) is a normal link with a real address; open it without a page load.
     // A link that only points at a spot on this page (#how) is left to the browser.
     const onClick = (e: MouseEvent) => {
+      if (!(e.target as Element | null)?.closest?.('.more-menu')) setMenuOpen(false);
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
       if (!a || a.target === '_blank' || a.origin !== window.location.origin) return;
@@ -76,12 +85,15 @@ export function App() {
       const t = tabFromPath(a.pathname);
       if (!t) return;
       e.preventDefault();
-      go(t);
+      go(t, false, partFromPath(a.pathname));
     };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
     window.addEventListener('popstate', onPop);
     window.addEventListener('hashchange', onHash);
     document.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey);
     return () => {
+      document.removeEventListener('keydown', onKey);
       window.removeEventListener('popstate', onPop);
       window.removeEventListener('hashchange', onHash);
       document.removeEventListener('click', onClick);
@@ -93,6 +105,15 @@ export function App() {
     update(() => jumpTo(initialState(), '08:00'));
     go('person');
   };
+  // Every tab or link starts its screen at the top. This runs after the new screen has drawn, so nothing it does on arrival can leave the
+  // page halfway down. Back and Forward are not counted: the browser puts those back where they were.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [navKey]);
+  // On a wide screen the whole view is on the page; a part in the address (/family/messages) says where to scroll to.
+  useEffect(() => {
+    if (part && window.matchMedia('(min-width: 900px)').matches) document.getElementById(part)?.scrollIntoView({ block: 'start' });
+  }, [part, tab]);
   const name = state.person.name || 'Person';
   const MORE = MORE_ALL.filter((t) => extras.demo || !DEV_ONLY.includes(t.id));
   const label = (t: { id: Tab; label: string }) => (t.id === 'person' ? name : t.label);
@@ -105,11 +126,21 @@ export function App() {
     <div className="app">
       <header className="top">
         <div className="top-row">
-          <a className="brand" href={PATHS.welcome} title="Back to the main page">kaabil{extras.demo && <small>PROTOTYPE</small>}</a>
+          <a className="brand" href={PATHS.welcome} title="Back to the main page">kaabil<small>PROTOTYPE</small></a>
           <nav className="top-nav" aria-label="Views">
-            {[...MAIN, ...MORE].map((t) => (
+            {MAIN.map((t) => (
               <button key={t.id} type="button" className={`pill-btn ${tab === t.id ? 'active' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
             ))}
+            <div className="more-menu">
+              <button type="button" className={`pill-btn ${MORE.some((m) => m.id === tab) ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={menuOpen} aria-current={MORE.some((m) => m.id === tab) ? "page" : undefined} onClick={() => setMenuOpen(!menuOpen)}>More <span aria-hidden="true">▾</span></button>
+              {menuOpen && (
+                <div className="more-pop" role="menu" aria-label="More views">
+                  {MORE.map((t) => (
+                    <button key={t.id} type="button" role="menuitem" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
+                  ))}
+                </div>
+              )}
+            </div>
           </nav>
           {extras.demo && <span className="clock" title="Demo clock">{fmtTime(state.clockMs)}</span>}
         </div>
@@ -137,10 +168,10 @@ export function App() {
         {/* One page title per view for screen readers (PR #33 UI-02); the screens keep their visible h2s. */}
         <h1 className="sr-only">Kaabil · {tab === 'person' ? `${name}'s screen` : tab === 'setup' ? 'Setup' : [...MAIN, ...MORE_ALL].find((t) => t.id === tab)?.label}</h1>
         {tab === 'setup' && <Onboarding done={() => go('person', true)} openAccount={() => go('account')} />}
-        {(tab === 'person' || tab === 'split') && <PersonScreen />}
-        {(tab === 'family' || tab === 'split') && <FamilyScreen openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} openAccount={() => go('account')} openReport={() => go('report')} />}
+        {(tab === 'person' || tab === 'split') && <PersonScreen part={tab === 'split' ? '' : part} />}
+        {(tab === 'family' || tab === 'split') && <FamilyScreen part={tab === 'split' ? '' : part} openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} openAccount={() => go('account')} openReport={() => go('report')} />}
         {tab === 'account' && <AccountScreen openFamily={() => go('family')} openPerson={() => go('person')} />}
-        {tab === 'settings' && <SettingsScreen openFamily={() => go('family')} openVoice={() => go('voice')} openSetup={() => go('setup')} />}
+        {tab === 'settings' && <SettingsScreen part={part} openFamily={() => go('family')} openVoice={() => go('voice')} openSetup={() => go('setup')} />}
         {tab === 'tests' && <TestPanel />}
         {tab === 'voice' && <VoiceCheck />}
         {tab === 'report' && <ReportScreen openFamily={() => go('family')} />}

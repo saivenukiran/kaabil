@@ -23,11 +23,34 @@ export const PATHS: Record<Tab, string> = {
 const BY_PATH = new Map<string, Tab>((Object.entries(PATHS) as [Tab, string][]).map(([tab, path]) => [path, tab]));
 const INVITE_PATH = /^\/invite\/([\w-]+)$/;
 
+/**
+ * The parts of a long view that a phone shows one at a time, each at its own address (/family/messages). On a wide screen the
+ * whole view is shown and the part only says where to scroll.
+ */
+export const SUBS: Partial<Record<Tab, string[]>> = {
+  family: ['medicines', 'messages', 'week'],
+  person: ['messages', 'medicines'],
+  settings: ['person', 'language', 'access', 'alerts', 'privacy'],
+};
+const SUB_PATH = /^(\/[\w-]+)\/([\w-]+)$/;
+
+/** The part an address names ('' for the view itself). */
+export function partFromPath(pathname: string): string {
+  const m = SUB_PATH.exec(pathname.replace(/\/+$/, ''));
+  const tab = m ? BY_PATH.get(m[1] as string) : undefined;
+  return tab && m && SUBS[tab]?.includes(m[2] as string) ? (m[2] as string) : '';
+}
+
 /** The view an address belongs to, or null when it is none of ours (a deep link we do not know). */
 export function tabFromPath(pathname: string): Tab | null {
   const p = pathname.replace(/\/+$/, '') || '/';
   if (p === '/welcome') return 'welcome';
   if (INVITE_PATH.test(p)) return 'account'; // an invitation link: the account page, with the invitation on top
+  const m = SUB_PATH.exec(p);
+  if (m) {
+    const tab = BY_PATH.get(m[1] as string);
+    return tab && SUBS[tab]?.includes(m[2] as string) ? tab : null;
+  }
   return BY_PATH.get(p) ?? null;
 }
 
@@ -44,14 +67,17 @@ export const currentTab = (): Tab | null => tabFromPath(window.location.pathname
 /** The invitation id in `/invite/<id>` (or the old `#invite/<id>`), or ''. */
 export const inviteIdFromLocation = (): string => INVITE_PATH.exec(window.location.pathname)?.[1] ?? /^#invite\/([\w-]+)$/.exec(window.location.hash)?.[1] ?? '';
 
+/** The part of the view this browser is showing now ('' for the view itself). */
+export const currentPart = (): string => partFromPath(window.location.pathname);
+
 export const invitePath = (id: string): string => `/invite/${id}`;
 
 /**
  * Show a view at its own address. `replace` swaps the current history entry (for a redirect), otherwise a new entry is added so Back
  * returns here. Anything after the path in the query (?demo) is kept.
  */
-export function pushTab(tab: Tab, replace = false): void {
-  const url = PATHS[tab] + window.location.search;
+export function pushTab(tab: Tab, replace = false, part = ''): void {
+  const url = PATHS[tab] + (part && SUBS[tab]?.includes(part) ? `/${part}` : '') + window.location.search;
   if (url === window.location.pathname + window.location.search && window.location.hash === '') return;
   window.history[replace ? 'replaceState' : 'pushState'](null, '', url);
 }

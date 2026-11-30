@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Btn, Mascot } from './parts';
 import { SiteFooter } from './SiteFooter';
 
@@ -30,10 +30,54 @@ export function Landing({ returning, onTry, onOpen, onAccount, onDemo }: { retur
   const go = returning ? onOpen : onDemo;
   const label = returning ? 'Open Kaabil' : 'Try the demo';
   const sub = returning ? 'Continue where you left off' : 'No account needed. See it work in a minute';
+
+  // The top bar gains depth once the page moves.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 8);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+
+  // A floating "Try the demo" on a phone once the main button has scrolled out of sight, gone again at the closing section.
+  const [dock, setDock] = useState(false);
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const hero = document.querySelector('.landing-hero .landing-cta');
+    const end = document.querySelector('.landing-end');
+    let heroSeen = true;
+    let endSeen = false;
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.target === hero) heroSeen = e.isIntersecting;
+        if (e.target === end) endSeen = e.isIntersecting;
+      }
+      setDock(!heroSeen && !endSeen);
+    });
+    if (hero) io.observe(hero);
+    if (end) io.observe(end);
+    return () => io.disconnect();
+  }, []);
+
+  // Sections below the first screen fade up as they arrive. Nothing starts fully hidden, and nothing moves for someone who asked for less motion.
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const els = [...document.querySelectorAll('.landing main > section:not(.landing-hero), .landing-bento li, .landing-timeline li')];
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }),
+      { rootMargin: '0px 0px -8% 0px' },
+    );
+    els.forEach((el) => {
+      if (el.getBoundingClientRect().top > window.innerHeight) { el.classList.add('reveal'); io.observe(el); }
+    });
+    return () => io.disconnect();
+  }, []);
+
   return (
     <div className="landing">
-      <header className="landing-top">
-        <a className="brand" href="/" title="Back to the top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>kaabil</a>
+      <header className={`landing-top ${scrolled ? 'scrolled' : ''}`.trim()}>
+        <a className="brand" href="/" title="Back to the top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>kaabil<small>PROTOTYPE</small></a>
         <nav className="landing-nav" aria-label="On this page">
           <a href="#how">How it works</a>
           <a href="#does">What it does</a>
@@ -53,8 +97,10 @@ export function Landing({ returning, onTry, onOpen, onAccount, onDemo }: { retur
             <div className="landing-cta">
               <Btn label={label} sub={sub} tone="ink" onClick={go} />
               {returning ? <Btn label="Create an account or sign in" sub="Share with your family and unlock every feature" tone="outline" onClick={onAccount} /> : <Btn label="Set up for my family" sub="Their name and medicines. About 5 minutes" tone="outline" onClick={onTry} />}
+              <div className="landing-links">
               {returning ? <button type="button" className="landing-link" onClick={onTry}>Start setup again</button> : <button type="button" className="landing-link" onClick={onAccount}>Create an account or sign in</button>}
               <a className="landing-link" href="#how">See how it works</a>
+            </div>
             </div>
             <ul className="landing-badges" aria-label="In short">
               <li>Telugu first</li>
@@ -124,6 +170,7 @@ export function Landing({ returning, onTry, onOpen, onAccount, onDemo }: { retur
         </section>
       </main>
 
+      {dock && <button type="button" className="landing-fab" onClick={go}>{label}</button>}
       <SiteFooter />
     </div>
   );

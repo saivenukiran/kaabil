@@ -36,6 +36,30 @@ export function Mascot({ size = 180, listening = false }: { size?: number; liste
   );
 }
 
+/**
+ * The companion's eyes (Doop M25), drawn in SVG so they stay sharp at any size. They keep the .mascot class, and
+ * .listening while the microphone is on, so everything that finds the companion by those names still finds it.
+ */
+export function Eyes({ listening = false }: { listening?: boolean }) {
+  return (
+    <div className={`mascot eyes ${listening ? 'listening' : ''}`} aria-hidden="true">
+      <svg className="eye-art" viewBox="0 0 280 170">
+        <path className="brows" d="M38 35 Q63 13 90 27 M190 27 Q217 13 242 35" fill="none" strokeWidth="12" strokeLinecap="round" />
+        <ellipse cx="76" cy="104" rx="52" ry="55" fill="#fffdfb" />
+        <ellipse cx="204" cy="104" rx="52" ry="55" fill="#fffdfb" />
+        <g className="pupils">
+          <circle cx="86" cy="110" r="32" fill="#23334b" />
+          <circle cx="194" cy="110" r="32" fill="#23334b" />
+          <circle cx="76" cy="99" r="10" fill="#fff" />
+          <circle cx="184" cy="99" r="10" fill="#fff" />
+          <circle cx="96" cy="117" r="5" fill="#8190b7" />
+          <circle cx="204" cy="117" r="5" fill="#8190b7" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 /** An on/off switch that always shows the word too, so the state never rests on colour. */
 export function Switch({ title, hint, checked, onChange, disabled = false }: { title: string; hint?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (

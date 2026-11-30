@@ -1,25 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { atTimeOfDay, dismiss112, fmtTime, getLanguage, hear, press, slotId, sos, ui } from '@kaabil/core';
 import { update, useAppState } from '../store';
 import { personTheme, telHref, useExtras } from '../extras';
 import { useVoiceLoop } from './useVoiceLoop';
 import { useCloud } from '../cloud';
-import { Btn, Mascot, MedPhoto, PhoneIcon } from './parts';
+import { Btn, Eyes, Mascot, MedPhoto, PhoneIcon } from './parts';
 import { PersonAddMedicine } from './PersonAddMedicine';
 import { DemoGuide } from './DemoGuide';
 import { PersonHome } from './PersonHome';
 import { MessagesPanel } from './MessagesPanel';
+import { PersonSubNav } from './SubNav';
 
 /**
  * The person's screen. One job at a time: start, then the current sentence and its answers,
  * with SOS always visible. What the family ticked as hard reshapes it (see AD00 on the canvas).
  */
-export function PersonScreen() {
+export function PersonScreen({ part = '' }: { part?: string }) {
   const state = useAppState();
+  // On a phone a part of the home (messages, my medicines) is a page of its own; a wide screen shows everything.
+  const sub = part && window.matchMedia('(max-width: 899px)').matches ? part : '';
   const extras = useExtras();
   const paired = useCloud().paired !== null;
   const voice = useVoiceLoop();
   const [typed, setTyped] = useState('');
+  const chatRef = useRef<HTMLDivElement>(null);
   const language = getLanguage(state.lang);
   const words = language.buttonWords;
   const needs = new Set(extras.needs);
@@ -40,6 +44,20 @@ export function PersonScreen() {
   if (voice.status === 'listening') stateWord = language.stateWords.listening;
   else if (voice.status === 'speaking') stateWord = language.stateWords.thinking;
   else if (logged) stateWord = `✓ ${language.stateWords.done}${loggedAt ? ` · ${fmtTime(loggedAt)}` : ''}`;
+
+  // What was said so far, oldest first, without the two lines the latest card already shows. A button press is shown as its word.
+  const lastApp = [...state.transcripts].reverse().find((t) => t.who === 'app');
+  const history = state.transcripts
+    .filter((t) => t !== lastApp && t !== lastHeard)
+    .map((t) => ({
+      ...t,
+      text: t.text.startsWith('[button] ') ? (({ yes: words.yes, no: words.no }) as Record<string, string>)[t.text.slice(9)] ?? t.text.slice(9) : t.text,
+    }));
+  // The log opens on the newest message and follows it; older ones are a swipe up.
+  useEffect(() => {
+    const el = chatRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [state.transcripts.length, voice.armed]);
 
   const act = (fn: Parameters<typeof update>[0]) => {
     voice.interrupt();
@@ -87,10 +105,11 @@ export function PersonScreen() {
     );
   }
 
-  if (!voice.armed) {
+  if (!voice.armed || sub) {
     return (
-      <section className="person" data-theme={theme} aria-label="Person screen">
+      <section className="person" data-theme={theme} aria-label="Person screen" data-sub={sub || undefined}>
         <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
+        <PersonSubNav part={sub} />
         <DemoGuide />
         <div className="person-center"><Mascot size={200} /></div>
         {state.medicines.length === 0 && <p className="notice" role="status">No medicine yet. Add one below, then press Start.</p>}
@@ -98,8 +117,8 @@ export function PersonScreen() {
         {/* The hint points at the demo clock: demo mode only, never on a paired phone (PR #33 UI-13). The brand label is gone from here: the top bar has it (UI-21). */}
         {!paired && extras.demo && <p className="muted small" style={{ textAlign: 'center' }}>{ui(state.lang, 'tryHint')}</p>}
         <PersonHome state={state} />
-        <MessagesPanel side="person" other="your family" />
-        <PersonAddMedicine paired={paired} startOpen={state.medicines.length === 0} />
+        <div data-part="messages"><MessagesPanel side="person" other="your family" /></div>
+        <div data-part="medicines"><PersonAddMedicine paired={paired} startOpen={state.medicines.length === 0} /></div>
         <p className="disclaimer person-bottom">{ui(state.lang, 'disclaimer')}</p>
         <div className="dock">{sosButton}</div>
       </section>
@@ -118,6 +137,7 @@ export function PersonScreen() {
   return (
     <section className={`person ${needs.has('touch') ? 'big-targets' : ''}`} data-theme={theme} aria-label="Person screen">
       <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
+      <PersonSubNav part="" />
       <DemoGuide />
 
       {needs.has('reading') && medicine && waiting ? (
@@ -125,9 +145,16 @@ export function PersonScreen() {
       ) : (
         <div className="person-center">
           <button type="button" onClick={voice.tapMic} aria-label={ui(state.lang, 'speakAria')} style={{ background: 'none', border: 0, padding: 0 }}>
-            <Mascot size={needs.has('hearing') ? 120 : 170} listening={voice.status === 'listening'} />
+            <Eyes listening={voice.status === 'listening'} />
           </button>
-          <p className="state-word" aria-live="polite">{stateWord}</p>
+          <p className="state-word" aria-live="polite">
+            {voice.status === 'listening' && <span className="bars" aria-hidden="true"><i /><i /><i /></span>}
+            {stateWord}
+          </p>
+          <button type="button" className="mic-control" onClick={voice.status === 'listening' ? voice.interrupt : voice.tapMic}>
+            <span aria-hidden="true">{voice.status === 'listening' ? '■' : '▶'}</span>
+            <b>{voice.status === 'listening' ? 'Stop listening' : 'Listen'}</b>
+          </button>
         </div>
       )}
 
@@ -139,10 +166,17 @@ export function PersonScreen() {
         </div>
       )}
 
-      <div className={`say-card ${needs.has('hearing') ? 'caption' : ''}`} aria-live="polite">
-        <p className="eyebrow">{needs.has('hearing') ? 'Kaabil says · words stay until you answer' : 'Kaabil said'}</p>
-        <p className="said" lang={state.lang}>{lastSaid?.text ?? ui(state.lang, 'startHint')}</p>
-        {lastHeard && <p className="heard muted">“{lastHeard.text}”</p>}
+      <div className="chat" role="log" aria-label="Conversation" aria-live="off" tabIndex={0} ref={chatRef}>
+        <div className="chat-in">
+          {history.map((t, i) => (
+            <div key={`${t.atMs}-${i}`} className={`msg ${t.who === 'person' ? 'me' : ''}`}><p lang={state.lang}>{t.text}</p></div>
+          ))}
+          <div className={`say-card ${needs.has('hearing') ? 'caption' : ''}`} aria-live="polite">
+            <p className="eyebrow">{needs.has('hearing') ? 'Kaabil says · words stay until you answer' : 'Kaabil said'}</p>
+            <p className="said" lang={state.lang}>{lastSaid?.text ?? ui(state.lang, 'startHint')}</p>
+            {lastHeard && <p className="heard muted">“{lastHeard.text}”</p>}
+          </div>
+        </div>
       </div>
 
       {waiting && !needs.has('speaking') && (
@@ -169,8 +203,7 @@ export function PersonScreen() {
             </div>
           </label>
         )}
-        <PersonAddMedicine paired={paired} />
-        <p className="disclaimer">{ui(state.lang, 'disclaimer')}</p>
+        <div data-part="medicines"><PersonAddMedicine paired={paired} /></div>
       </div>
       {/* A direct child of the section, so sticky can lift it over the whole screen. */}
       <div className="dock">
