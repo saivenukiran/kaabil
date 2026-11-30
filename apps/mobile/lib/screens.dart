@@ -213,7 +213,7 @@ class O01 extends StatelessWidget {
           const KCard(
             eyebrow: 'BEST DONE TOGETHER',
             title: 'Sit beside Amma',
-            text: 'Kaabil reads each answer aloud so she hears what is saved. You can stop and finish later.',
+            text: 'Kaabil reads each answer aloud so they hear what is saved. You can stop and finish later.',
           ),
         ],
         bottom: [Btn('Next: about ${app.name.text}', tone: Tone.ink, onTap: next)],
@@ -276,7 +276,7 @@ class O02 extends StatelessWidget {
           gap(10),
           Field(name: 'NAME', hint: 'Shown to the family', controller: app.name),
           gap(10),
-          Field(name: 'HOW KAABIL ADDRESSES HER', hint: 'Used in every spoken sentence', controller: app.address),
+          Field(name: 'HOW KAABIL ADDRESSES THE PERSON', hint: 'Used in every spoken sentence', controller: app.address),
           gap(10),
           const LanguagePicker(),
           gap(16),
@@ -818,7 +818,7 @@ class M05 extends StatelessWidget {
             child: DefaultTextStyle(
               style: body(16, color: K.ink),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('FOR A HELPER · READ THIS IF SHE CANNOT SPEAK', style: label()),
+                Text('FOR A HELPER · READ THIS IF THEY CANNOT SPEAK', style: label()),
                 gap(4),
                 if (app.cardName.text.isNotEmpty)
                   Text('${app.cardName.text}${app.cardAge.text.isEmpty ? '' : ' · ${app.cardAge.text}'}', style: display(22)),
@@ -1028,7 +1028,7 @@ class M07 extends StatelessWidget {
           const Connect(),
           gap(16),
           Text("WHAT IS HARD FOR ${app.name.text.toUpperCase()}", style: label()),
-          Text('Her screen changes at once. She is never asked to pick a mode.', style: body(14, color: K.muted)),
+          Text('Their screen changes at once. They are never asked to pick a mode.', style: body(14, color: K.muted)),
           gap(8),
           for (final (id, icon, t, h) in O03.items) ...[
             ChoiceCard(
@@ -1162,7 +1162,7 @@ class LanguagePicker extends StatelessWidget {
             child: SingleChildScrollView(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 title('Choose a language', size: 26),
-                Text('For reminders, answers and every word on her screen.', style: body(15, color: K.muted)),
+                Text('For reminders, answers and every word on their screen.', style: body(15, color: K.muted)),
                 gap(12),
                 for (final l in languages) ...[
                   ChoiceCard(
@@ -1239,7 +1239,7 @@ class Connect extends StatelessWidget {
       else ...[
         Field(name: 'PAIRING CODE', hint: 'A family member makes it in Kaabil on their phone or the web', controller: app.pairCode, keyboard: TextInputType.number),
         gap(8),
-        Btn('Pair', sub: 'Her medicines come from the server', tone: Tone.ink, onTap: () => go(app.pair, 'Paired. The plan came from the server.')),
+        Btn('Pair', sub: 'Their medicines come from the server', tone: Tone.ink, onTap: () => go(app.pair, 'Paired. The plan came from the server.')),
       ],
       gap(16),
       Text('FAMILY MEMBER', style: label()),
@@ -1252,7 +1252,7 @@ class Connect extends StatelessWidget {
         gap(8),
         Field(name: 'PASSWORD', hint: 'At least 10 characters', controller: app.password, obscure: true),
         gap(8),
-        Btn('Sign in', sub: 'See her day, live', tone: Tone.outline, onTap: () => go(app.signIn, 'Signed in.')),
+        Btn('Sign in', sub: 'See their day, live', tone: Tone.outline, onTap: () => go(app.signIn, 'Signed in.')),
       ],
     ]);
   }
@@ -1327,7 +1327,7 @@ class ServerDay extends StatelessWidget {
       gap(12),
       Text("PAIR ${(g['personName'] as String).toUpperCase()}'S PHONE", style: label()),
       gap(8),
-      if (app.famCode != null) ...[title(app.famCode!, size: 34), Text('One-time code. Type it on her phone under Settings → Pair.', style: body(14, color: K.muted)), gap(8)],
+      if (app.famCode != null) ...[title(app.famCode!, size: 34), Text('One-time code. Type it on their phone under Settings → Pair.', style: body(14, color: K.muted)), gap(8)],
       Btn('Make a pairing code', tone: Tone.outline, height: 56, size: 20, onTap: app.makePairingCode),
     ]);
   }
