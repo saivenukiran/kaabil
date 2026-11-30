@@ -9,7 +9,7 @@ import { SettingsScreen } from './ui/SettingsScreen';
 import { Onboarding } from './ui/Onboarding';
 import { AccountScreen } from './ui/AccountScreen';
 import { Landing } from './ui/Landing';
-import { useCloud } from './cloud';
+import { isPairedDevice, useCloud } from './cloud';
 import { Icon } from './ui/parts';
 import { resetDemo, update, useAppState } from './store';
 import { resetExtras, useExtras } from './extras';
@@ -44,7 +44,7 @@ export function App() {
   const state = useAppState();
   const extras = useExtras();
   const link = useCloud();
-  const [tab, setTab] = useState<Tab>(() => fromHash() ?? (extras.onboarded ? 'person' : link.paired ? 'setup' : 'welcome'));
+  const [tab, setTab] = useState<Tab>(() => fromHash() ?? (isPairedDevice() ? 'person' : 'welcome'));
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => {
     const onHash = () => setTab((t) => fromHash() ?? t);
@@ -61,8 +61,9 @@ export function App() {
   const MORE = MORE_ALL.filter((t) => extras.demo || !DEV_ONLY.includes(t.id));
   const label = (t: { id: Tab; label: string }) => (t.id === 'person' ? name : t.label);
 
-  // The first page a new visitor sees. "Try Kaabil" goes to the setup the app always started with.
-  if (tab === 'welcome') return <Landing onTry={() => go('setup')} />;
+  // The first page everyone sees, except the person's own paired phone. "Try Kaabil" goes to the setup the app always started with;
+  // someone who has already set up gets "Open Kaabil" instead, which continues where they left off.
+  if (tab === 'welcome') return <Landing returning={extras.onboarded} onTry={() => go('setup')} onOpen={() => go('person')} />;
 
   return (
     <div className="app">

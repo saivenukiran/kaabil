@@ -53,6 +53,9 @@ const store = {
   put: (k: string, v: string | null) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } },
 };
 
+/** Is this browser the person's paired phone? Read at once, before the server answers, so her phone never opens on the landing page. */
+export const isPairedDevice = (): boolean => !!store.get(TOKEN_KEY);
+
 /** Plain words for the screen. The server's messages are written for people; the code only names them for logs. */
 export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof TypeError ? 'Cannot reach the server.' : String(e));
 

@@ -297,3 +297,4 @@ pre { white-space: pre-wrap; word-break: break-word; background: var(--lavender)
   .landing-steps { grid-template-columns: repeat(3, 1fr); }
   .landing-does { grid-template-columns: repeat(2, 1fr); }
 }
+button.landing-link { background: none; border: 0; font: inherit; font-size: var(--t-small); font-weight: 600; cursor: pointer; }
