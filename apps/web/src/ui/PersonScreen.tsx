@@ -9,13 +9,16 @@ import { PersonAddMedicine } from './PersonAddMedicine';
 import { DemoGuide } from './DemoGuide';
 import { PersonHome } from './PersonHome';
 import { MessagesPanel } from './MessagesPanel';
+import { PersonSubNav } from './SubNav';
 
 /**
  * The person's screen. One job at a time: start, then the current sentence and its answers,
  * with SOS always visible. What the family ticked as hard reshapes it (see AD00 on the canvas).
  */
-export function PersonScreen() {
+export function PersonScreen({ part = '' }: { part?: string }) {
   const state = useAppState();
+  // On a phone a part of the home (messages, my medicines) is a page of its own; a wide screen shows everything.
+  const sub = part && window.matchMedia('(max-width: 899px)').matches ? part : '';
   const extras = useExtras();
   const paired = useCloud().paired !== null;
   const voice = useVoiceLoop();
@@ -102,10 +105,11 @@ export function PersonScreen() {
     );
   }
 
-  if (!voice.armed) {
+  if (!voice.armed || sub) {
     return (
-      <section className="person" data-theme={theme} aria-label="Person screen">
+      <section className="person" data-theme={theme} aria-label="Person screen" data-sub={sub || undefined}>
         <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
+        <PersonSubNav part={sub} />
         <DemoGuide />
         <div className="person-center"><Mascot size={200} /></div>
         {state.medicines.length === 0 && <p className="notice" role="status">No medicine yet. Add one below, then press Start.</p>}
@@ -113,8 +117,8 @@ export function PersonScreen() {
         {/* The hint points at the demo clock: demo mode only, never on a paired phone (PR #33 UI-13). The brand label is gone from here: the top bar has it (UI-21). */}
         {!paired && extras.demo && <p className="muted small" style={{ textAlign: 'center' }}>{ui(state.lang, 'tryHint')}</p>}
         <PersonHome state={state} />
-        <MessagesPanel side="person" other="your family" />
-        <PersonAddMedicine paired={paired} startOpen={state.medicines.length === 0} />
+        <div data-part="messages"><MessagesPanel side="person" other="your family" /></div>
+        <div data-part="medicines"><PersonAddMedicine paired={paired} startOpen={state.medicines.length === 0} /></div>
         <p className="disclaimer person-bottom">{ui(state.lang, 'disclaimer')}</p>
         <div className="dock">{sosButton}</div>
       </section>
@@ -133,6 +137,7 @@ export function PersonScreen() {
   return (
     <section className={`person ${needs.has('touch') ? 'big-targets' : ''}`} data-theme={theme} aria-label="Person screen">
       <div className="person-head"><span className="eyebrow">{voice.armed && voice.status === 'listening' ? 'Mic on' : ''}</span><span className="chip">{language.nativeName}</span></div>
+      <PersonSubNav part="" />
       <DemoGuide />
 
       {needs.has('reading') && medicine && waiting ? (
@@ -198,7 +203,7 @@ export function PersonScreen() {
             </div>
           </label>
         )}
-        <PersonAddMedicine paired={paired} />
+        <div data-part="medicines"><PersonAddMedicine paired={paired} /></div>
       </div>
       {/* A direct child of the section, so sticky can lift it over the whole screen. */}
       <div className="dock">

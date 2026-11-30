@@ -1,4 +1,5 @@
 import { deleteAllData, LANGUAGES, setConsent, setLang, type LangCode } from '@kaabil/core';
+import { SettingsMenu } from './SubNav';
 import { update, useAppState } from '../store';
 import { type Contact, NEED_TEXT, NEEDS, resetExtras, type Theme, toggleNeed, updateExtras, useExtras } from '../extras';
 import { Btn, Switch } from './parts';
@@ -26,7 +27,7 @@ function ContactRow({ c, i }: { c: Contact; i: number }) {
   );
 }
 
-export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamily: () => void; openVoice: () => void; openSetup: () => void }) {
+export function SettingsScreen({ part = '', openFamily, openVoice, openSetup }: { part?: string; openFamily: () => void; openVoice: () => void; openSetup: () => void }) {
   const state = useAppState();
   const extras = useExtras();
   // Signed in: language and alerts are the care group's, on the server. Kept locally too.
@@ -43,11 +44,12 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
   const setCard = (patch: Partial<typeof card>) => updateExtras((e) => ({ ...e, card: { ...e.card, ...patch } }));
 
   return (
-    <section className="family" aria-label="Settings">
+    <section className="family" aria-label="Settings" data-sub={part}>
       <h2 className="title" style={{ marginBottom: 12 }}>Settings</h2>
+      <SettingsMenu part={part} />
       <div className="family-grid">
         <div>
-          <div className="card">
+          <div className="card" data-part="access">
             <h3>What is hard for {name}</h3>
             <p className="small muted" style={{ marginBottom: 8 }}>The person’s screen changes at once. They are never asked to pick a mode.</p>
             {NEEDS.map((n) => {
@@ -61,7 +63,7 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
             })}
           </div>
 
-          <div className="card">
+          <div className="card" data-part="access">
             <h3>Theme on the person’s screen</h3>
             <div className="row" role="radiogroup" aria-label="Theme">
               {THEMES.map((t) => (
@@ -71,7 +73,7 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
             {extras.needs.includes('seeing') && <p className="small muted" style={{ marginTop: 8 }}>“Seeing” is ticked, so the person’s screen uses Contrast whatever is chosen here.</p>}
           </div>
 
-          <div className="card">
+          <div className="card" data-part="language">
             <h3>Language and voice</h3>
             <label htmlFor="settings-language">{name}'s language</label>
             <select id="settings-language" value={lang} disabled={!canEdit} onChange={(e) => changeLang(e.target.value as LangCode)}>
@@ -81,7 +83,7 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
             <Btn tone="outline" label="Check voice and microphone" onClick={openVoice} />
           </div>
 
-          <div className="card">
+          <div className="card" data-part="alerts">
             <h3>Tell the family when</h3>
             <Switch title="A dose is missed" hint="After the repeat is also unanswered" checked={consent.missedDose} disabled={!isOwner} onChange={(v) => changeConsent({ missedDose: v })} />
             <Switch title="An emergency phrase is heard" hint="Also shows 112 on the person’s screen" checked={consent.emergency} disabled={!isOwner} onChange={(v) => changeConsent({ emergency: v })} />
@@ -91,7 +93,7 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
         </div>
 
         <div>
-          <div className="card" id="emergency-card">
+          <div className="card" id="emergency-card" data-part="alerts">
             <h3>Emergency card</h3>
             <p className="small muted" style={{ marginBottom: 4 }}>What a helper sees under the 112 button. Fill only what you know; health facts are shown “as reported”.</p>
             <div className="row">
@@ -112,13 +114,13 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
             <p className="small muted">Calls open the phone's dialler. Kaabil never says a call was made.</p>
           </div>
 
-          <div className="card">
+          <div className="card" data-part="person">
             <h3>Person and medicines</h3>
             <p className="small muted" style={{ marginBottom: 8 }}>Name, how Kaabil addresses the person, and the medicine plan.</p>
             <div className="btn-row"><Btn tone="outline" label="Open family view" onClick={openFamily} /><Btn tone="outline" label="Run setup again" onClick={openSetup} /></div>
           </div>
 
-          <div className="card">
+          <div className="card" data-part="privacy">
             <h3>Privacy and data</h3>
             <p className="small" style={{ marginBottom: 10 }}>This prototype keeps its data in this browser. Kaabil does not store the person's audio; your browser's speech provider may process it. Family voice recordings in the backend are stored separately with consent.</p>
             <Btn tone="outline-danger" label="Delete all data" sub="In this browser · cannot be undone" onClick={() => {

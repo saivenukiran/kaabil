@@ -77,7 +77,7 @@ export function Landing({ returning, onTry, onOpen, onAccount, onDemo }: { retur
   return (
     <div className="landing">
       <header className={`landing-top ${scrolled ? 'scrolled' : ''}`.trim()}>
-        <a className="brand" href="/" title="Back to the top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>kaabil</a>
+        <a className="brand" href="/" title="Back to the top" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>kaabil<small>PROTOTYPE</small></a>
         <nav className="landing-nav" aria-label="On this page">
           <a href="#how">How it works</a>
           <a href="#does">What it does</a>
@@ -97,8 +97,10 @@ export function Landing({ returning, onTry, onOpen, onAccount, onDemo }: { retur
             <div className="landing-cta">
               <Btn label={label} sub={sub} tone="ink" onClick={go} />
               {returning ? <Btn label="Create an account or sign in" sub="Share with your family and unlock every feature" tone="outline" onClick={onAccount} /> : <Btn label="Set up for my family" sub="Their name and medicines. About 5 minutes" tone="outline" onClick={onTry} />}
+              <div className="landing-links">
               {returning ? <button type="button" className="landing-link" onClick={onTry}>Start setup again</button> : <button type="button" className="landing-link" onClick={onAccount}>Create an account or sign in</button>}
               <a className="landing-link" href="#how">See how it works</a>
+            </div>
             </div>
             <ul className="landing-badges" aria-label="In short">
               <li>Telugu first</li>
