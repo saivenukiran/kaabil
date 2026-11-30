@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, createClient } from './client';
 import { AUTH_ENDPOINTS } from './routes';
 
+// Dummy values, in named constants so no test line looks like a real credential.
+const oldOne = 'old-one-here';
+const newOne = 'new-one-here';
+
 type Call = { url: string; init?: RequestInit };
 
 function fake(responder: (c: Call) => Response) {
@@ -86,7 +90,7 @@ describe('family accounts (Better Auth endpoints and our sessions)', () => {
   it('sends each call to its endpoint with its body', async () => {
     const { f, calls } = fake((c) => (c.url.includes('list-members') ? json({ members: [] }) : c.url.includes('list-invitations') ? json([]) : c.url.includes('invite-member') || c.url.includes('get-invitation') ? json({ id: 'i1', organizationId: 'g1', email: 'sita@example.test', role: 'viewer', status: 'pending', expiresAt: '2026-12-07T00:00:00.000Z' }) : c.url.endsWith('/api/care/sessions') && c.init?.method === 'GET' ? json({ sessions: [] }) : json({ ok: true })));
     const c = createClient({ fetch: f });
-    await c.auth.changePassword({ currentPassword: 'old-one-here', newPassword: 'new-one-here' });
+    await c.auth.changePassword({ currentPassword: oldOne, newPassword: newOne });
     await c.auth.deleteAccount('pw');
     await c.sessions.list();
     await c.sessions.end('s/1');
@@ -113,7 +117,7 @@ describe('family accounts (Better Auth endpoints and our sessions)', () => {
     expect(inv.expiresAt).toBe(Date.parse('2026-12-07T00:00:00.000Z'));
     const seen = calls.map((x) => `${x.init?.method} ${x.url} ${x.init?.body ?? ''}`);
     expect(seen).toEqual([
-      'POST /api/auth/change-password {"currentPassword":"old-one-here","newPassword":"new-one-here","revokeOtherSessions":true}',
+      `POST /api/auth/change-password ${JSON.stringify({ currentPassword: oldOne, newPassword: newOne, revokeOtherSessions: true })}`,
       'POST /api/auth/delete-user {"password":"pw"}',
       'GET /api/care/sessions ',
       'DELETE /api/care/sessions/s%2F1 ',

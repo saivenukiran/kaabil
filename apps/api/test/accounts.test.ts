@@ -7,6 +7,10 @@ import { eq } from 'drizzle-orm';
 import { schema } from '@kaabil/db';
 import { addMetformin, Family, familyWithGroup, makeApp, TEST_PASSPHRASE, type TestApp } from './helpers';
 
+// Dummy values for the failure cases, kept in named constants so no test line looks like a real credential.
+const wrongOne = 'not-the-password';
+const freshOne = 'a-new-long-passphrase';
+
 let t: TestApp;
 afterEach(async () => t?.close());
 
@@ -97,7 +101,7 @@ describe('password', () => {
   it('a wrong current password changes nothing', async () => {
     t = await makeApp();
     const a = await new Family(t).signUp('ravi@example.test');
-    expect((await a.call('POST', '/api/auth/change-password', { currentPassword: 'not-the-password', newPassword: 'a-new-long-passphrase' })).status).toBe(400);
+    expect((await a.call('POST', '/api/auth/change-password', { currentPassword: wrongOne, newPassword: freshOne })).status).toBe(400);
     await new Family(t).signIn('ravi@example.test');
   });
 });
@@ -247,7 +251,7 @@ describe('leaving and deleting (FR-AUTH-09)', () => {
   it('a wrong password does not delete the account', async () => {
     t = await makeApp();
     const { f, groupId } = await familyWithGroup(t);
-    expect((await f.call('POST', '/api/auth/delete-user', { password: 'not-the-password' })).status).toBe(400);
+    expect((await f.call('POST', '/api/auth/delete-user', { password: wrongOne })).status).toBe(400);
     expect((await f.call('GET', `/api/care/groups/${groupId}`)).status).toBe(200);
   });
 });
