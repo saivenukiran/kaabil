@@ -759,3 +759,8 @@ html:has(.landing) { scroll-behavior: smooth; }
   .btn b, .btn span { text-box: trim-both cap alphabetic; }
   .btn { gap: 6px; }
 }
+
+/* ---- Contrast: link text and the green "Done" must read at 4.5:1 or better, also on the lavender cards ---- */
+.landing-link, .link-button { color: #4a3f78; }
+.landing-link:hover, .link-button:hover { color: var(--ink); }
+.card.soft .ok, .checklist .ok { color: #0f6a38; }
