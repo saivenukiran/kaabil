@@ -34,6 +34,7 @@ const DEV_ONLY: Tab[] = ['split', 'tests', 'voice'];
 /** #family, #settings…: each view has a link a phone can bookmark or share. */
 function fromHash(): Tab | null {
   const h = window.location.hash.slice(1);
+  if (h.startsWith('invite/')) return 'account'; // an invitation link from a family owner
   return [...MAIN, ...MORE_ALL].some((t) => t.id === h) ? (h as Tab) : null;
 }
 

@@ -49,8 +49,10 @@ describe('the route list', () => {
     for (const r of ROUTES) if (r.auth === 'device') expect(r.path.startsWith('/api/device/'), r.path).toBe(true);
   });
 
-  it('lists the Better Auth endpoints the apps use', () => {
-    expect(AUTH_ENDPOINTS.map((e) => e.path)).toEqual(['/api/auth/sign-up/email', '/api/auth/sign-in/email', '/api/auth/sign-out', '/api/auth/get-session']);
+  it('lists Better Auth endpoints under /api/auth, each once (client.test.ts checks the client uses exactly these)', () => {
+    const paths = AUTH_ENDPOINTS.map((e) => e.path);
+    for (const p of paths) expect(p.startsWith('/api/auth/'), p).toBe(true);
+    expect(new Set(paths).size).toBe(paths.length);
   });
 });
 

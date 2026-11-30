@@ -10,6 +10,9 @@ Start with the [guide](README.md) for conventions (errors, sign-in, live events)
 |---|---|---|---|
 | GET | `/api/health` | none | Is the backend up? |
 | GET | `/api/care/me` | session | Who is signed in, and which care groups do they belong to |
+| GET | `/api/care/sessions` | session | The family member's signed-in sessions, newest use first |
+| DELETE | `/api/care/sessions/:sid` | session | Sign out one session |
+| DELETE | `/api/care/sessions` | session | Sign out every other session |
 | POST | `/api/care/groups` | session | Create a care group for one person |
 | GET | `/api/care/groups/:id` | session | One care group: person, language, consent, medicines, paired phones |
 | PATCH | `/api/care/groups/:id` | session | Change the person, language or consent |
@@ -54,6 +57,19 @@ Family sign-in is [Better Auth](https://better-auth.com), mounted under `/api/au
 | POST | `/api/auth/sign-in/email` | `{ "email": string, "password": string }` | Signs in; sets the session cookie. |
 | POST | `/api/auth/sign-out` | `{}` | Ends the session on the server. |
 | GET | `/api/auth/get-session` | `-` | The current session and user, or null. |
+| POST | `/api/auth/change-password` | `{ "currentPassword": string, "newPassword": string, "revokeOtherSessions": true }` | Changes the password and signs out every other session. |
+| POST | `/api/auth/delete-user` | `{ "password": string }` | Deletes the account. A care group only this account belongs to is deleted with it; the only owner of a group others belong to is refused (`LAST_OWNER`). |
+| POST | `/api/auth/organization/invite-member` | `{ "email": string, "role": "member" | "viewer", "organizationId": groupId }` | Owner only. Makes an invitation valid for 7 days. No email is sent: the app shows a link to pass on. |
+| GET | `/api/auth/organization/list-invitations?organizationId=` | `-` | The group's invitations. |
+| POST | `/api/auth/organization/cancel-invitation` | `{ "invitationId": string }` | Owner only. The link stops working. |
+| GET | `/api/auth/organization/get-invitation?id=` | `-` | One invitation, for its recipient (signed in with the invited email). |
+| POST | `/api/auth/organization/accept-invitation` | `{ "invitationId": string }` | Joins the group with the invited role; the link stops working. |
+| POST | `/api/auth/organization/reject-invitation` | `{ "invitationId": string }` | Declines the invitation. |
+| GET | `/api/auth/organization/list-members?organizationId=` | `-` | The group's members with their roles. |
+| POST | `/api/auth/organization/update-member-role` | `{ "memberId": string, "role": "owner" | "member" | "viewer", "organizationId": groupId }` | Owner only. A group always keeps an owner. |
+| POST | `/api/auth/organization/remove-member` | `{ "memberIdOrEmail": string, "organizationId": groupId }` | Owner only. Their next request to the group is refused. |
+| POST | `/api/auth/organization/leave` | `{ "organizationId": groupId }` | Leaves the group. The only owner cannot leave. |
+| POST | `/api/auth/organization/delete` | `{ "organizationId": groupId }` | Owner only. Deletes the care group and all its data. |
 
 ## System
 
@@ -109,7 +125,7 @@ Success: **200**
 | `groups` | array of object | yes |  |
 | `groups[].id` | string | yes |  |
 | `groups[].personName` | string | yes |  |
-| `groups[].role` | one of "owner", "member" | yes |  |
+| `groups[].role` | one of "owner", "member", "viewer" | yes |  |
 
 Errors
 
@@ -127,6 +143,117 @@ With the typed client (`@kaabil/contract`)
 
 ```ts
 client.family.me()
+```
+
+### `GET /api/care/sessions`
+
+**The family member's signed-in sessions, newest use first**
+
+Who may call it: a signed-in family member (session cookie).
+
+Each session with when it was made and last used, the browser that made it, and which one is this one. Session tokens are never sent (Better Auth's own `/api/auth/list-sessions` would send them, so it is turned off).
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `sessions` | array of object | yes |  |
+| `sessions[].id` | string | yes |  |
+| `sessions[].createdAt` | number | yes |  |
+| `sessions[].lastUsedAt` | number | yes |  |
+| `sessions[].expiresAt` | number | yes |  |
+| `sessions[].device` | string | yes |  |
+| `sessions[].current` | boolean | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | There is no signed-in session |
+
+With curl
+
+```bash
+curl -s -b cookies.txt "$BASE/api/care/sessions"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.sessions.list()
+```
+
+### `DELETE /api/care/sessions/:sid`
+
+**Sign out one session**
+
+Who may call it: a signed-in family member (session cookie).
+
+The session is ended on the server; its next request is refused. Ending the current one signs this browser out.
+
+Path parameters
+
+| Name | Meaning |
+|---|---|
+| `sid` | A session id from GET /api/care/sessions |
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `ok` | true | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | There is no signed-in session |
+| 404 | No such session, or it belongs to someone else |
+| 403 | The request did not come from the app: the Origin header is not an allowed one |
+
+With curl
+
+```bash
+curl -s -X DELETE -b cookies.txt -H "Origin: $BASE" "$BASE/api/care/sessions/$SID"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.sessions.end(sessionId)
+```
+
+### `DELETE /api/care/sessions`
+
+**Sign out every other session**
+
+Who may call it: a signed-in family member (session cookie).
+
+Keeps the current session and ends all the others, for example after a lost phone.
+
+Success: **200**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `ok` | true | yes |  |
+
+Errors
+
+| Status | When |
+|---|---|
+| 401 | There is no signed-in session |
+| 403 | The request did not come from the app: the Origin header is not an allowed one |
+
+With curl
+
+```bash
+curl -s -X DELETE -b cookies.txt -H "Origin: $BASE" "$BASE/api/care/sessions"
+```
+
+With the typed client (`@kaabil/contract`)
+
+```ts
+client.sessions.endOthers()
 ```
 
 ### `POST /api/care/groups`
@@ -183,7 +310,7 @@ Success: **201**
 | `devices[].name` | string | yes |  |
 | `devices[].createdAt` | number | yes |  |
 | `devices[].lastSeenAt` | number,null | yes |  |
-| `role` | one of "owner", "member" | yes |  |
+| `role` | one of "owner", "member", "viewer" | yes |  |
 
 Errors
 
@@ -239,7 +366,7 @@ Success: **200**
 | `devices[].name` | string | yes |  |
 | `devices[].createdAt` | number | yes |  |
 | `devices[].lastSeenAt` | number,null | yes |  |
-| `role` | one of "owner", "member" | yes |  |
+| `role` | one of "owner", "member", "viewer" | yes |  |
 
 Errors
 
@@ -317,7 +444,7 @@ Success: **200**
 | `devices[].name` | string | yes |  |
 | `devices[].createdAt` | number | yes |  |
 | `devices[].lastSeenAt` | number,null | yes |  |
-| `role` | one of "owner", "member" | yes |  |
+| `role` | one of "owner", "member", "viewer" | yes |  |
 
 Errors
 
@@ -327,6 +454,7 @@ Errors
 | 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
 | 400 | The body is not valid JSON or does not match the schema (unknown fields are refused) |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
 
 With curl
 
@@ -391,6 +519,7 @@ Errors
 | 400 | The line cannot be read (code `invalid_medicine`, with the reason in `message`), or the body is invalid |
 | 409 | The group already has 60 medicines and this one is new (code `too_many_medicines`). Updating an existing medicine is always allowed |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
 
 With curl
 
@@ -431,6 +560,7 @@ Errors
 | 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
 | 404 | No such medicine in this group |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
 
 With curl
 
@@ -472,6 +602,7 @@ Errors
 | 401 | There is no signed-in session |
 | 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
 
 With curl
 
@@ -514,6 +645,7 @@ Errors
 | 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
 | 404 | No such phone, or it was already revoked |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
 
 With curl
 
@@ -657,6 +789,7 @@ Errors
 | 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
 | 404 | No such alert in this group |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
 
 With curl
 
@@ -1239,6 +1372,7 @@ Errors
 | 413 | Over 1.5 MB |
 | 415 | An audio type that is not accepted (`unsupported_audio`) |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
 
 With curl
 
@@ -1316,6 +1450,7 @@ Errors
 | 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
 | 404 | No such recording |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
 
 With curl
 
@@ -1354,6 +1489,7 @@ Errors
 | 401 | There is no signed-in session |
 | 404 | The group is not found, or it belongs to another family (the answer is the same, so ids reveal nothing) |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
 
 With curl
 
@@ -1521,6 +1657,7 @@ Errors
 | 409 | A `ring` when no phone is paired (`no_phone`) |
 | 429 | Too many messages (`rate_limited`) or too many calls (`too_many_calls`) |
 | 403 | The request did not come from the app: the Origin header is not an allowed one |
+| 403 | The caller is a viewer in this group: viewers only read (code `read_only`) |
 
 With curl
 

@@ -15,7 +15,7 @@ How to talk to the Kaabil backend: who calls it, how they sign in, what the answ
 
 | Caller | How it proves who it is | What it can do |
 |---|---|---|
-| A **family member** (the web app, a script) | Signs in with email and password and gets a **session cookie** | Everything about their own care groups: medicines, pairing, doses, alerts, recordings |
+| A **family member** (the web app, a script) | Signs in with email and password and gets a **session cookie** | Everything about their own care groups, as their role allows (owner, member, viewer; see [backend.md](backend.md#the-rules-that-live-in-the-server)): medicines, pairing, doses, alerts, recordings, and their own sessions, password and account |
 | The **person's phone** | Pairs once with a one-time code and gets a **device token**, sent as `Authorization: Bearer <token>` | Read its own plan, record doses, raise alerts, listen for events, fetch the family's recordings. It cannot use any family route |
 | Anyone | Nothing | `GET /api/health`, `GET /api/voice/status`, and `POST /api/device/pair` (which needs the code) |
 
