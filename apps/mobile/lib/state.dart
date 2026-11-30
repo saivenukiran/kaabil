@@ -236,7 +236,7 @@ class AppState extends ChangeNotifier {
           alerts.insert(0, Alert(
             'DOUBLE DOSE FLAGGED · ${hhmm(DateTime.now())}',
             'Claimed again, not logged',
-            '${name.text} said she took $medName again. Kaabil refused and told her it was already logged.',
+            '${name.text} said they took $medName again. Kaabil refused and told them it was already logged.',
           ));
           final last = doses.where((d) => d.state == DoseState.taken).lastOrNull;
           if (last?.medicineId != null) {
@@ -277,7 +277,7 @@ class AppState extends ChangeNotifier {
         if (paired) _tell(() => api!.postAlert({'kind': 'emergency', 'atMs': DateTime.now().millisecondsSinceEpoch}));
         if (alertEmergency) {
           alerts.insert(0, Alert('EMERGENCY · ${hhmm(DateTime.now())}', 'SOS pressed',
-              '${name.text} pressed SOS. 112 is shown on her screen.'));
+              '${name.text} pressed SOS. 112 is shown on their screen.'));
         }
       });
 

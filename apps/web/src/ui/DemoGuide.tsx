@@ -16,7 +16,7 @@ export function DemoGuide() {
     return (
       <div className="card soft demo-guide" role="status">
         <p className="lbl">That is what Kaabil does</p>
-        <p className="small">She answered, and the dose is saved. The family sees it on their own screen, and is alerted if she needs help.</p>
+        <p className="small">The person answered, and the dose is saved. The family sees it on their own screen, and is alerted if the person needs help.</p>
         <div className="demo-guide-actions">
           <a className="btn ink" href="/family"><b>See the family's view</b><span>Taken, missed and alerts</span></a>
           <a className="btn outline" href="/setup"><b>Set up for my family</b><span>Their name and medicines</span></a>
