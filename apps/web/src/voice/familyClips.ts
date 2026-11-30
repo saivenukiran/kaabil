@@ -20,6 +20,8 @@ export function createClipLoader(port: ClipSpeechPort): ClipLoader {
   /** `textHash:size` -> object URL. A replaced recording has a new size, so it is fetched again. */
   const urls = new Map<string, string>();
   let running = false;
+  /** Bumped by `clear`. A load that started before it must not put recordings back after the phone was unpaired. */
+  let generation = 0;
 
   const forget = (key: string) => {
     const url = urls.get(key);
@@ -31,22 +33,30 @@ export function createClipLoader(port: ClipSpeechPort): ClipLoader {
     async load() {
       if (running) return;
       running = true;
+      const mine = generation;
       try {
         const { clips } = await client.device.voiceClips();
+        if (mine !== generation) return;
         const keys = new Set(clips.map((c) => `${c.textHash}:${c.size}`));
         for (const key of [...urls.keys()]) if (!keys.has(key)) forget(key);
         for (const c of clips) {
           const key = `${c.textHash}:${c.size}`;
-          if (!urls.has(key)) urls.set(key, URL.createObjectURL(await client.device.clipAudio(c.textHash)));
+          if (urls.has(key)) continue;
+          const audio = await client.device.clipAudio(c.textHash);
+          if (mine !== generation) return;
+          urls.set(key, URL.createObjectURL(audio));
         }
+        if (mine !== generation) return;
         port.setClips(clips.map((c) => ({ lang: c.lang, text: c.text, url: urls.get(`${c.textHash}:${c.size}`)! })));
       } catch {
         /* keep what was loaded; the browser voice covers the rest */
       } finally {
-        running = false;
+        if (mine === generation) running = false;
       }
     },
     clear() {
+      generation += 1;
+      running = false; // a load that was in flight ends by itself at its next check
       for (const key of [...urls.keys()]) forget(key);
       port.setClips([]);
     },
