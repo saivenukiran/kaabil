@@ -10,6 +10,7 @@ const WHY: Record<string, string> = {
   timeout: 'I did not hear anything. Tap the microphone and try again.',
   denied: 'The microphone is blocked. Allow it in the browser, or type.',
   nomic: 'No microphone was found on this device. Type instead.',
+  service: 'The microphone works, but the speech service of this browser said no. On Windows, turn on Settings > Privacy > Speech > Online speech recognition, or type.',
   unsupported: 'Speaking is not available in this browser. Type instead.',
   cancelled: '',
   error: 'That did not work. Try again, or type.',

@@ -7,7 +7,7 @@ import { getLanguage, pickVoice, type LangCode, type VoiceInfo } from '@kaabil/c
 
 export type ListenResult =
   | { ok: true; text: string; confidence?: number }
-  | { ok: false; reason: 'timeout' | 'denied' | 'unsupported' | 'cancelled' | 'error' };
+  | { ok: false; reason: 'timeout' | 'denied' | 'service' | 'unsupported' | 'cancelled' | 'error' };
 
 export interface SpeechPort {
   readonly kind: 'web-speech' | 'scripted';
@@ -111,7 +111,9 @@ export class WebSpeechPort implements SpeechPort {
         if (alt) finish({ ok: true, text: alt.transcript, confidence: alt.confidence });
       };
       rec.onerror = (e) => {
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') finish({ ok: false, reason: 'denied' });
+        if (e.error === 'not-allowed') finish({ ok: false, reason: 'denied' });
+        // The microphone is allowed but the browser's own speech service refused (on Windows, "Online speech recognition" is off).
+        else if (e.error === 'service-not-allowed') finish({ ok: false, reason: 'service' });
         else if (e.error === 'no-speech') finish({ ok: false, reason: 'timeout' });
         else if (e.error === 'aborted') finish({ ok: false, reason: 'cancelled' });
         else finish({ ok: false, reason: 'error' });
