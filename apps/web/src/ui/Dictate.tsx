@@ -9,23 +9,30 @@ const getPort = (): SpeechPort => (port ??= createPort());
 const WHY: Record<string, string> = {
   timeout: 'I did not hear anything. Tap the microphone and try again.',
   denied: 'The microphone is blocked. Allow it in the browser, or type.',
+  nomic: 'No microphone was found on this device. Type instead.',
   unsupported: 'Speaking is not available in this browser. Type instead.',
   cancelled: '',
   error: 'That did not work. Try again, or type.',
 };
 
 let micChecked = false;
-/** True when the browser lets this page use the microphone (it asks the person once). Remembered after a yes. */
-async function micAllowed(): Promise<boolean> {
-  if (micChecked) return true;
-  if (!navigator.mediaDevices?.getUserMedia) return true; // let the speech engine report what it cannot do
+/**
+ * Asks the browser for the microphone (it asks the person once; remembered after a yes). Returns 'ok', 'denied' (the person or the
+ * browser said no) or 'nomic' (no microphone on this device). Any other failure is left to the speech engine to report.
+ */
+async function micAllowed(): Promise<'ok' | 'denied' | 'nomic'> {
+  if (micChecked) return 'ok';
+  if (!navigator.mediaDevices?.getUserMedia) return 'ok';
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     stream.getTracks().forEach((track) => track.stop());
     micChecked = true;
-    return true;
-  } catch {
-    return false;
+    return 'ok';
+  } catch (e) {
+    const name = (e as { name?: string })?.name;
+    if (name === 'NotAllowedError' || name === 'SecurityError') return 'denied';
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'nomic';
+    return 'ok';
   }
 }
 
@@ -75,8 +82,9 @@ export function DictateInput({ onText, append = false, ...input }: Props) {
     setListening(true);
     // Ask for the microphone first, on its own, so a permission prompt does not use up the listening time and a blocked
     // microphone is reported at once.
-    if (!(await micAllowed())) {
-      if (alive.current) { setListening(false); setNote(WHY.denied ?? ''); }
+    const mic = await micAllowed();
+    if (mic !== 'ok') {
+      if (alive.current) { setListening(false); setNote(WHY[mic] ?? ''); }
       return;
     }
     const r = await getPort().listen({ lang, timeoutMs: 10000 });
@@ -95,12 +103,14 @@ export function DictateInput({ onText, append = false, ...input }: Props) {
   return (
     <>
       <span className="mic-wrap">
+        <span className="mic-field">
         <input {...input} />
         <button type="button" className="mic" data-state={listening ? 'listening' : 'idle'} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Speak instead of typing'} title={listening ? 'Listening… tap to stop' : 'Speak instead of typing'} disabled={input.disabled} onClick={() => void toggle()}>
           <MicIcon />
         </button>
+        </span>
+        {(listening || note) && <span className="mic-note" role="status">{listening ? 'Listening… say it now.' : note}</span>}
       </span>
-      {(listening || note) && <span className="mic-note" role="status">{listening ? 'Listening… say it now.' : note}</span>}
     </>
   );
 }
