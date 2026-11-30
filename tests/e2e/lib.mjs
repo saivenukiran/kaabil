@@ -122,8 +122,8 @@ export const fillCredentials = (withName = false) => [
   setField('input[type="password"]', stored('pw')),
 ];
 const SUBMIT = `${SECTION.account} form button[type="submit"]`;
-/** Gives the person a name the way the family does in setup, then leaves setup. Since #40 a care group is not made without a name. */
-export const namePerson = () => [go('/#setup'), ...tap(ONBOARD_NEXT, true), must(fill('.onboard label:nth-of-type(1) input', 'Savitri')), must(click('button.link-button')), must(see(SECTION.person))];
+/** Gives the person a name the way the family does in setup, then leaves setup. Since #40 a care group is not made without a name. Since #48 setup ends on the family dashboard (a caregiver's home), not the person's screen. */
+export const namePerson = () => [go('/#setup'), ...tap(ONBOARD_NEXT, true), must(fill('.onboard label:nth-of-type(1) input', 'Savitri')), must(click('button.link-button')), must(see(SECTION.family))];
 /** Opens Account and sync, creates the account and waits until the page says who is signed in. */
 export const signUp = () => [
   ...newAccount(),
