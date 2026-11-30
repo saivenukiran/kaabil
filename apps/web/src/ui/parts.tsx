@@ -37,7 +37,7 @@ export function Mascot({ size = 180, listening = false }: { size?: number; liste
 }
 
 /** An on/off switch that always shows the word too, so the state never rests on colour. */
-export function Switch({ title, hint, checked, onChange }: { title: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function Switch({ title, hint, checked, onChange, disabled = false }: { title: string; hint?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <label className="toggle">
       <span>
@@ -46,7 +46,7 @@ export function Switch({ title, hint, checked, onChange }: { title: string; hint
       </span>
       <span className="switch">
         {checked ? 'On' : 'Off'}
-        <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={title} />
+        <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} aria-label={title} />
       </span>
     </label>
   );

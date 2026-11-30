@@ -8,12 +8,13 @@ import { VoiceCheck } from './ui/VoiceCheck';
 import { SettingsScreen } from './ui/SettingsScreen';
 import { Onboarding } from './ui/Onboarding';
 import { AccountScreen } from './ui/AccountScreen';
+import { Landing } from './ui/Landing';
 import { useCloud } from './cloud';
 import { Icon } from './ui/parts';
 import { resetDemo, update, useAppState } from './store';
 import { resetExtras, useExtras } from './extras';
 
-type Tab = 'person' | 'family' | 'settings' | 'account' | 'split' | 'tests' | 'voice' | 'roadmap' | 'setup';
+type Tab = 'person' | 'family' | 'settings' | 'account' | 'split' | 'tests' | 'voice' | 'roadmap' | 'setup' | 'welcome';
 
 const MAIN: { id: Tab; label: string; icon: string }[] = [
   { id: 'person', label: 'Person', icon: 'person' },
@@ -34,6 +35,8 @@ const DEV_ONLY: Tab[] = ['split', 'tests', 'voice'];
 /** #family, #settings…: each view has a link a phone can bookmark or share. */
 function fromHash(): Tab | null {
   const h = window.location.hash.slice(1);
+  if (h.startsWith('invite/')) return 'account'; // an invitation link from a family owner
+  if (h === 'welcome') return 'welcome';
   return [...MAIN, ...MORE_ALL].some((t) => t.id === h) ? (h as Tab) : null;
 }
 
@@ -41,7 +44,7 @@ export function App() {
   const state = useAppState();
   const extras = useExtras();
   const link = useCloud();
-  const [tab, setTab] = useState<Tab>(() => fromHash() ?? (extras.onboarded ? 'person' : 'setup'));
+  const [tab, setTab] = useState<Tab>(() => fromHash() ?? (extras.onboarded ? 'person' : link.paired ? 'setup' : 'welcome'));
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => {
     const onHash = () => setTab((t) => fromHash() ?? t);
@@ -57,6 +60,9 @@ export function App() {
   const name = state.person.name || 'Person';
   const MORE = MORE_ALL.filter((t) => extras.demo || !DEV_ONLY.includes(t.id));
   const label = (t: { id: Tab; label: string }) => (t.id === 'person' ? name : t.label);
+
+  // The first page a new visitor sees. "Try Kaabil" goes to the setup the app always started with.
+  if (tab === 'welcome') return <Landing onTry={() => go('setup')} />;
 
   return (
     <div className="app">

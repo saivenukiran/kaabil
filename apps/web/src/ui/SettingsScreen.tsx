@@ -32,6 +32,9 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
   const g = cloud.useCloud().group;
   const lang = g?.lang ?? state.lang;
   const consent = g?.consent ?? state.consent;
+  // The server refuses a viewer's changes and a member's change to the alert switches (docs/fsd/09); say so here instead of failing after a tap.
+  const canEdit = !g || g.role !== 'viewer';
+  const isOwner = !g || g.role === 'owner';
   const changeLang = (l: LangCode) => { update((s) => setLang(s, l)); if (g) cloud.updateGroup({ lang: l }); };
   const changeConsent = (patch: Partial<typeof consent>) => { update((s) => setConsent(s, patch)); if (g) cloud.updateGroup({ consent: { ...consent, ...patch } }); };
   const name = state.person.name || 'Person';
@@ -70,7 +73,7 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
           <div className="card">
             <h3>Language and voice</h3>
             <label htmlFor="settings-language">{name}'s language</label>
-            <select id="settings-language" value={lang} onChange={(e) => changeLang(e.target.value as LangCode)}>
+            <select id="settings-language" value={lang} disabled={!canEdit} onChange={(e) => changeLang(e.target.value as LangCode)}>
               {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.nativeName} · {l.name}{l.review === 'draft' ? ' (draft)' : ''}</option>)}
             </select>
             <p className="small muted" style={{ margin: '8px 0' }}>Draft translations need native-speaker review. The voice depends on the device.</p>
@@ -79,8 +82,9 @@ export function SettingsScreen({ openFamily, openVoice, openSetup }: { openFamil
 
           <div className="card">
             <h3>Tell the family when</h3>
-            <Switch title="A dose is missed" hint="After the repeat is also unanswered" checked={consent.missedDose} onChange={(v) => changeConsent({ missedDose: v })} />
-            <Switch title="An emergency phrase is heard" hint="Also shows 112 on the person’s screen" checked={consent.emergency} onChange={(v) => changeConsent({ emergency: v })} />
+            <Switch title="A dose is missed" hint="After the repeat is also unanswered" checked={consent.missedDose} disabled={!isOwner} onChange={(v) => changeConsent({ missedDose: v })} />
+            <Switch title="An emergency phrase is heard" hint="Also shows 112 on the person’s screen" checked={consent.emergency} disabled={!isOwner} onChange={(v) => changeConsent({ emergency: v })} />
+            {!isOwner && <p className="small muted" role="note">{canEdit ? 'Only the owner of this care group can change these switches.' : 'You can see this care group but not change it. Ask its owner.'}</p>}
             <p className="small muted">Push notifications are not set up in this prototype.</p>
           </div>
         </div>

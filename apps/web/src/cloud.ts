@@ -57,7 +57,7 @@ const store = {
 export const errorText = (e: unknown) => (e instanceof ApiError ? e.message : e instanceof TypeError ? 'Cannot reach the server.' : String(e));
 
 /** Runs a call and shows its error on the screen instead of throwing. */
-async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
+export async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
   try {
     const r = await f();
     if (cloud.error) set({ error: '' });
@@ -112,7 +112,9 @@ export async function openGroup(id: string): Promise<void> {
 /** A new care group from what setup already holds on this browser: her name, address, language and medicines. */
 export const createGroupFromLocal = () => attempt(async () => {
   const s = getState();
-  const g = await client.family.createGroup({ personName: s.person.name || 'Person', address: s.person.address, lang: s.lang, consent: s.consent });
+  // The group is named after the person, and no name is made up: ask for it first (PR #33 review, NEW-03).
+  if (!s.person.name.trim()) throw new ApiError(0, 'name_needed', "Add the person's name first (in Settings, or run setup again), then make the care group.");
+  const g = await client.family.createGroup({ personName: s.person.name.trim(), address: s.person.address, lang: s.lang, consent: s.consent });
   for (const m of s.medicines) await client.family.addMedicine(g.id, { name: m.name, strength: m.strength, times: m.times });
   store.put(GROUP_KEY, g.id); // refreshMe opens this one
   await refreshMe();
@@ -243,7 +245,7 @@ async function connectPhone(fresh: boolean): Promise<void> {
   void flush();
 }
 
-/** Send what the conversation recorded. Marked sent only when the server answers; a refusal (4xx) is not retried. */
+/** Send what the conversation recorded. Marked sent only when the server answers; a refusal (4xx) is not retried, except "not paired" (401) and "too many tries" (429), which are retried. */
 async function flush(): Promise<void> {
   const u = unsent(getState(), sent);
   const now = Date.now();
@@ -252,7 +254,7 @@ async function flush(): Promise<void> {
     inflight.add(k);
     tried.set(k, now);
     call()
-      .then(mark, (e: unknown) => { if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) mark(); })
+      .then(mark, (e: unknown) => { if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) mark(); })
       .finally(() => {
         inflight.delete(k);
         const w = unsent(getState(), sent);
