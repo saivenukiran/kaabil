@@ -41,6 +41,8 @@ export interface Extras {
   contacts: Contact[];
   /** Demo controls, demo clock and developer views (PR #33 UI-14). Off for real use; ?demo in the address turns it on. */
   demo: boolean;
+  /** Who set Kaabil up here. It picks the home: a caregiver opens on the family dashboard, the person on their own screen. */
+  role: 'caregiver' | 'self';
 }
 
 const KEY = 'kaabil.web.extras.v1';
@@ -54,6 +56,7 @@ export function initialExtras(): Extras {
     card: { fullName: '', age: '', bloodGroup: '', conditions: '', allergies: '', showOnSos: true },
     contacts: [],
     demo: false,
+    role: 'caregiver',
   };
 }
 
@@ -106,6 +109,9 @@ window.addEventListener('storage', (ev) => {
   }
 });
 
+/** The current value outside React, for a handler that runs right after updateExtras. */
+export const getExtras = (): Extras => extras;
+
 export function useExtras(): Extras {
   return useSyncExternalStore(
     (l) => {
@@ -114,6 +120,11 @@ export function useExtras(): Extras {
     },
     () => extras,
   );
+}
+
+/** The home view: the person's own phone (paired, or set up for themselves) opens on their screen; a caregiver opens on the family dashboard. */
+export function homeTab(e: Extras, pairedPhone: boolean): 'person' | 'family' {
+  return pairedPhone || e.role === 'self' ? 'person' : 'family';
 }
 
 /** The theme the person's screen uses: "seeing" forces contrast, whatever the family picked. */

@@ -15,7 +15,7 @@ import { useThread } from './messages';
 import { isPairedDevice, useCloud } from './cloud';
 import { Icon } from './ui/parts';
 import { resetDemo, update, useAppState } from './store';
-import { resetExtras, updateExtras, useExtras } from './extras';
+import { getExtras, homeTab, resetExtras, updateExtras, useExtras } from './extras';
 import { currentTab, normalizeLocation, PATHS, pushTab, tabFromLegacyHash, tabFromPath, type Tab } from './routes';
 
 // An old-style #family link becomes /family before anything is shown.
@@ -93,13 +93,16 @@ export function App() {
     update(() => jumpTo(initialState(), '08:00'));
     go('person');
   };
+  const home = homeTab(extras, isPairedDevice());
+  // Each home leads its own tab bar: the dashboard first for a caregiver, the person's screen first on their phone.
+  const tabs = home === 'family' ? [MAIN[1]!, MAIN[0]!, MAIN[2]!] : MAIN;
   const name = state.person.name || 'Person';
   const MORE = MORE_ALL.filter((t) => extras.demo || !DEV_ONLY.includes(t.id));
   const label = (t: { id: Tab; label: string }) => (t.id === 'person' ? name : t.label);
 
   // The first page everyone sees, except the person's own paired phone. "Try Kaabil" goes to the setup the app always started with;
   // someone who has already set up gets "Open Kaabil" instead, which continues where they left off.
-  if (tab === 'welcome') return <Landing returning={extras.onboarded} onTry={() => go('setup')} onOpen={() => go('person')} onAccount={() => go('account')} onDemo={startDemo} />;
+  if (tab === 'welcome') return <Landing returning={extras.onboarded} onTry={() => go('setup')} onOpen={() => go(home)} onAccount={() => go('account')} onDemo={startDemo} />;
 
   return (
     <div className="app">
@@ -107,7 +110,7 @@ export function App() {
         <div className="top-row">
           <a className="brand" href={PATHS.welcome} title="Back to the main page">kaabil{extras.demo && <small>PROTOTYPE</small>}</a>
           <nav className="top-nav" aria-label="Views">
-            {[...MAIN, ...MORE].map((t) => (
+            {[...tabs, ...MORE].map((t) => (
               <button key={t.id} type="button" className={`pill-btn ${tab === t.id ? 'active' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{label(t)}</button>
             ))}
           </nav>
@@ -136,7 +139,7 @@ export function App() {
       <main key={tab} className={`view ${tab === 'split' ? 'split' : ''}`.trim()}>
         {/* One page title per view for screen readers (PR #33 UI-02); the screens keep their visible h2s. */}
         <h1 className="sr-only">Kaabil · {tab === 'person' ? `${name}'s screen` : tab === 'setup' ? 'Setup' : [...MAIN, ...MORE_ALL].find((t) => t.id === tab)?.label}</h1>
-        {tab === 'setup' && <Onboarding done={() => go('person', true)} openAccount={() => go('account')} />}
+        {tab === 'setup' && <Onboarding done={() => go(homeTab(getExtras(), isPairedDevice()), true)} openAccount={() => go('account')} />}
         {(tab === 'person' || tab === 'split') && <PersonScreen />}
         {(tab === 'family' || tab === 'split') && <FamilyScreen openPerson={() => go('person')} openSettings={() => go('settings')} openVoice={() => go('voice')} openAccount={() => go('account')} openReport={() => go('report')} />}
         {tab === 'account' && <AccountScreen openFamily={() => go('family')} openPerson={() => go('person')} />}
@@ -155,7 +158,7 @@ export function App() {
         </div>
       )}
       <nav className="tabbar" aria-label="Views">
-        {MAIN.map((t) => (
+        {tabs.map((t) => (
           <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}><Icon name={t.icon} />{label(t)}{t.id === 'family' && familyUnread > 0 && <span className="tab-badge" aria-label={`${familyUnread} new messages`}>{familyUnread}</span>}</button>
         ))}
         <button type="button" aria-expanded={moreOpen} aria-current={MORE_ALL.some((m) => m.id === tab) ? 'page' : undefined} onClick={() => setMoreOpen(!moreOpen)}><Icon name="more" />More</button>

@@ -3,7 +3,9 @@ package com.example.kaabil
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -46,6 +48,46 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        // Widgets and the bubble (HomeSurfaces.kt, lib/home_surfaces.dart).
+        HomeSurfaces.channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kaabil/home").apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "update" -> { HomeSurfaces.save(this@MainActivity, call.arguments as Map<*, *>); result.success(null) }
+                    "initialAction" -> { result.success(intent.getStringExtra(HomeSurfaces.EXTRA)); intent.removeExtra(HomeSurfaces.EXTRA) }
+                    "bubbleOn" -> result.success(BubbleService.running)
+                    "bubble" -> result.success(bubble(call.argument<Boolean>("on") == true))
+                    else -> result.notImplemented()
+                }
+            }
+        }
+    }
+
+    private var bubbleWanted = false
+
+    /** On: needs "Display over other apps"; until it is allowed, opens that page and answers false. */
+    private fun bubble(on: Boolean): Boolean {
+        bubbleWanted = false
+        if (!on) { BubbleService.stop(this); return false }
+        if (HomeSurfaces.canOverlay(this)) { BubbleService.start(this); return true }
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return false
+        bubbleWanted = true
+        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        return false
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back from the permission page: start the bubble if it is now allowed, and tell the switch.
+        if (bubbleWanted && HomeSurfaces.canOverlay(this)) {
+            bubbleWanted = false
+            BubbleService.start(this)
+            HomeSurfaces.channel?.invokeMethod("bubble", true)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(HomeSurfaces.EXTRA)?.let { HomeSurfaces.channel?.invokeMethod("action", it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -143,6 +185,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        HomeSurfaces.channel = null
         tts?.shutdown()
         recognizer?.destroy()
         super.onDestroy()

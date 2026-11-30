@@ -42,7 +42,7 @@ export function Onboarding({ done, openAccount }: { done: () => void; openAccoun
   };
   const finish = (next: () => void = done) => {
     if (draft && draft.times.every(isValidTime)) update((s) => saveMedicine(s, draft));
-    updateExtras((e) => ({ ...e, onboarded: true }));
+    updateExtras((e) => ({ ...e, onboarded: true, role: helping ? 'caregiver' : 'self' }));
     next();
   };
 
@@ -153,7 +153,7 @@ export function Onboarding({ done, openAccount }: { done: () => void; openAccoun
           <Btn tone="ink" label="Save and finish" sub={draft ? 'Saves the medicine above' : 'You can add medicines later'} onClick={() => finish()} disabled={!!draft && !draft.times.every(isValidTime)} />
         )}
       </div></div>
-      <button type="button" className="link-button" onClick={() => { updateExtras((e) => ({ ...e, onboarded: true })); done(); }}>Skip setup for now</button>
+      <button type="button" className="link-button" onClick={() => { updateExtras((e) => ({ ...e, onboarded: true, role: helping ? 'caregiver' : 'self' })); done(); }}>Skip setup for now</button>
     </section>
   );
 }

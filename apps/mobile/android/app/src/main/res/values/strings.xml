@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_person_desc">The next medicine, and SOS</string>
+    <string name="widget_family_desc">Today\'s doses and new alerts</string>
+</resources>
