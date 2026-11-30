@@ -39,6 +39,7 @@ import { ACCOUNT } from './suite-account.mjs';
 import { API } from './suite-api.mjs';
 import { MISC, RESILIENCE } from './suite-misc.mjs';
 import { EVERYDAY } from './suite-everyday.mjs';
+import { VOICE } from './suite-voice.mjs';
 
 const SUITES = {
   shell: SHELL,
@@ -46,6 +47,7 @@ const SUITES = {
   person: PERSON,
   family: FAMILY,
   everyday: EVERYDAY,
+  voice: VOICE,
   settings: SETTINGS,
   account: ACCOUNT,
   api: API,

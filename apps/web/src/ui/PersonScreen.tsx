@@ -9,6 +9,7 @@ import { PersonAddMedicine } from './PersonAddMedicine';
 import { DemoGuide } from './DemoGuide';
 import { PersonHome } from './PersonHome';
 import { PersonDay, PersonFeeling, PersonTiles, ReminderCard } from './PersonEveryday';
+import { VoiceToast } from './VoiceToast';
 import { MessagesPanel } from './MessagesPanel';
 import { PersonSubNav } from './SubNav';
 
@@ -117,6 +118,7 @@ export function PersonScreen({ part = '' }: { part?: string }) {
         <PersonSubNav part={sub} />
         <DemoGuide />
         <ReminderCard />
+        <VoiceToast lang={state.lang} nativeName={language.nativeName} kind={voice.voiceKind} hasVoice={voice.hasVoice} />
         <div className="person-center"><Mascot size={110} compact /></div>
         {state.medicines.length === 0 && <p className="notice" role="status">No medicine yet. Add one below, then press Start.</p>}
         <Btn label={words.start} sub={ui(state.lang, 'startHint')} onClick={voice.arm} lang={state.lang} />
@@ -163,6 +165,7 @@ export function PersonScreen({ part = '' }: { part?: string }) {
       <PersonSubNav part="" />
       <DemoGuide />
       <ReminderCard />
+      <VoiceToast lang={state.lang} nativeName={language.nativeName} kind={voice.voiceKind} hasVoice={voice.hasVoice} />
 
       {alarmTime && medicine ? (
         // A scheduled reminder rings as an alarm (canvas M26): a small Kaabil, the time first, then the medicine.
